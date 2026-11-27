@@ -1,0 +1,16 @@
+# counts, events, labels, clips, settings and the trained personal model
+data/
+
+# Cloudflare R2 keys for the public page
+r2.secret
+*.secret
+
+# the YAMNet sound model (download it, see README)
+app/yamnet.tflite
+
+# ESP32 firmware passwords (Wi-Fi, over-the-air updates)
+firmware/**/secrets.h
+
+__pycache__/
+*.pyc
+.DS_Store

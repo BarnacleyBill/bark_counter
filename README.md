@@ -1,0 +1,64 @@
+# Bark Counter
+
+Counts how many times the dog barks each day.
+
+A microphone on an ESP32 streams audio to a small server. The server picks out barks, counts them, and shows the results on a web page. It can also publish a read-only copy of the page to the internet.
+
+## How it works
+
+1. **The mic.** A XIAO ESP32-S3 with an INMP441 microphone streams raw audio (16 kHz, 16-bit, mono) over Wi-Fi to the server on TCP port 5055.
+2. **Spotting barks.** The server runs YAMNet, a pretrained sound classifier, on every half second of audio. Sounds that score high for barking become bark events. Sounds that come close are logged as near misses.
+3. **Counting barks.** Inside each bark event, a loudness detector counts the separate barks. It only listens between 400 and 3000 Hz, so low rumble from the washer and dryer doesn't hide them.
+4. **Labels.** Every event and near miss can be marked Bark or Not a bark on the web page. Labels correct the counts.
+5. **Personal model.** Once there are enough labels, a small model trained on them can take over deciding what is a bark.
+6. **Howls** are counted separately, one per howl.
+
+## The web pages
+
+- **Internal page** (`app/web/index.html`), served by the container on port 8080. It has today's count, past days, an hour-by-day heatmap, labels, audio clips, CSV downloads and a settings panel. It has no login, so keep it on your own network, behind a reverse proxy.
+- **Public page** (`app/web/public.html`). A read-only copy that the server uploads to a Cloudflare R2 bucket together with a small `data.json`. Nothing at home is reachable from outside. It shows:
+  - today's count, the HI-SCORES board (most in a minute, hour and day, and the longest quiet stretch) and the last 30 days
+  - a History section with a log of every record that fell, monthly totals, a calendar of every day, his usual day by hour, streaks and spell records
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `app/barkcounter.py` | The server: audio input, detection, counting, storage, web pages, public upload |
+| `app/web/index.html` | Internal page |
+| `app/web/public.html` | Public page |
+| `app/send_wav.py` | Test tool: streams WAV files to the server as if they came from the mic |
+| `Dockerfile`, `compose.yaml` | Container setup |
+
+## Setup
+
+1. **Get the sound model.** Download YAMNet's TensorFlow Lite version (Kaggle Models, `google/yamnet`, TFLite variant) and save it as `app/yamnet.tflite`. It isn't stored in this repo.
+2. **Optional: the public page.** Create a file named `r2.secret` next to `compose.yaml` with these four lines, then `sudo chown root:root r2.secret && sudo chmod 600 r2.secret`:
+   ```
+   PUBLIC_R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+   PUBLIC_R2_BUCKET=<bucket-name>
+   PUBLIC_R2_ACCESS_KEY_ID=<key-id>
+   PUBLIC_R2_SECRET_ACCESS_KEY=<secret>
+   ```
+   Without this file, the counter still works and the public page is simply off. Docker Compose does need the file to exist, so create an empty one if you don't want the public page.
+3. **Network.** `compose.yaml` expects an existing Docker network named `proxy_net`, which the reverse proxy uses to reach the web page on port 8080. Create it with `docker network create proxy_net`, or remove it from the compose file.
+4. **Start it.**
+   ```
+   docker compose up -d --build
+   docker logs -f barkcounter
+   ```
+5. **Test without the mic.**
+   ```
+   python app/send_wav.py some_barks.wav --host <server-ip>
+   ```
+
+## Tuning
+
+Starting values for detection live in `compose.yaml` (bark threshold, near-miss floor, mic gain and so on). Anything changed on the internal page's Settings panel is saved in `data/settings.json` and overrides them until you click Reset to defaults.
+
+## What's kept out of this repo
+
+- `data/`: counts, events, labels, audio clips, settings and the trained personal model
+- `r2.secret`: the Cloudflare keys
+- `app/yamnet.tflite`: the sound model, which you download
+- `firmware/**/secrets.h`: Wi-Fi and update passwords for the ESP32 firmware

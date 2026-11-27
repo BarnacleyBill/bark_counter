@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bark Counter</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #121211;
+    --surface-1: #1a1a19;
+    --surface-2: #262624;
+    --border: #2e2e2b;
+    --grid: #2e2e2b;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #8f8e86;
+    --series-1: #3987e5;
+    --series-1-selected: #9ec5f4;
+    --good: #0ca30c;
+    --warning: #fab219;
+    --critical: #d03b3b;
+    /* heatmap: one color per 50 barks an hour (1-50 ... 351-400, 400+) */
+    --heat-1: #4a1486;
+    --heat-2: #7a1f8f;
+    --heat-3: #a8287f;
+    --heat-4: #d1335f;
+    --heat-5: #ee5236;
+    --heat-6: #f9801e;
+    --heat-7: #fcac2b;
+    --heat-8: #fdd75e;
+    --heat-9: #fff8d6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0; color: var(--text-primary); }
+  .muted { color: var(--text-muted); }
+  .secondary { color: var(--text-secondary); }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+
+  /* stat tiles */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+  .tile { margin: 0; }
+  .tile .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .tile .hero { font-size: 44px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+  .tile .big { font-size: 24px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .tile .sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; }
+  .status .icon { font-size: 12px; }
+  .meter { position: relative; height: 8px; background: var(--surface-2); border-radius: 4px; margin-top: 10px; overflow: hidden; }
+  .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series-1); border-radius: 4px; transition: width .4s; }
+  .meter .floor { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text-secondary); }
+
+  /* charts */
+  .chart { width: 100%; }
+  .chart svg { display: block; width: 100%; }
+  .axis text { fill: var(--text-muted); font-size: 11px; }
+  .gridline { stroke: var(--grid); stroke-width: 1; }
+  .bar { fill: var(--series-1); }
+  .bar.selected { fill: var(--series-1-selected); }
+  .hit { fill: transparent; cursor: pointer; }
+  .hit:hover + .bar, .hit.hover { }
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 10; display: none;
+    background: #0b0b0b; color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; white-space: nowrap;
+  }
+  #tooltip b { font-weight: 600; }
+
+  /* day controls */
+  .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  button, input[type=date] {
+    background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--text-muted); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.armed { border-color: var(--critical); color: var(--critical); }
+  input[type=date] { cursor: text; }
+  .day-title { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+
+  /* events table */
+  .table-wrap { max-height: 360px; overflow: auto; margin-top: 14px; border-top: 1px solid var(--border); }
+  td, th { white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-secondary); padding: 8px 6px; position: sticky; top: 0; background: var(--surface-1); }
+  td { padding: 7px 6px; border-top: 1px solid var(--border); }
+  td.num, th.num { text-align: right; }
+  tr.rejected td { color: var(--text-muted); }
+  tr.rejected td.strike { text-decoration: line-through; }
+  .tag { display: inline-block; text-decoration: none; font-size: 11px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
+  td.act { white-space: nowrap; }
+  td.act button { padding: 3px 8px; font-size: 12px; }
+  td.act button + button { margin-left: 4px; }
+  td.act button.on { border-color: var(--series-1); color: var(--series-1-selected); background: #17304f; }
+  td.act button.on.no { border-color: var(--critical); color: #f0a3a3; background: #3a1d1d; }
+  button.playing { border-color: var(--series-1); color: var(--series-1-selected); }
+  .guess { color: var(--text-muted); }
+  .review-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--text-secondary); }
+  .empty { padding: 18px 6px; color: var(--text-muted); }
+
+  /* heatmap */
+  .heat { display: grid; grid-template-columns: 74px repeat(24, 1fr); gap: 2px; align-items: center; }
+  .heat .hlabel { font-size: 11px; color: var(--text-muted); text-align: left; }
+  .heat .dlabel { font-size: 11px; color: var(--text-secondary); white-space: nowrap; cursor: pointer; }
+  .heat .dlabel.selected { color: var(--text-primary); font-weight: 600; }
+  .heat .cell { height: 14px; border-radius: 2px; background: var(--surface-2); cursor: pointer; }
+  .legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-muted); margin-top: 10px; }
+  .legend .sw { width: 18px; height: 10px; border-radius: 2px; }
+
+  details.near { margin-top: 14px; }
+  details.near summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+  details.near .table-wrap { margin-top: 8px; max-height: 260px; }
+  .type-howl { color: var(--text-secondary); }
+
+  /* settings */
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 24px; }
+  .field label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-weight: 500; margin-bottom: 4px; }
+  .field .def { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+  .field .changed { font-size: 11px; color: var(--warning); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; margin-left: 6px; }
+  .field input[type=number] {
+    width: 100%; background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 8px; font: inherit;
+  }
+  .field .check { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+  .field .help { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .settings-actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  .settings-actions .msg { font-size: 12px; }
+  .msg.ok { color: var(--text-secondary); }
+  .msg.err { color: var(--critical); }
+
+  /* personal model */
+  .model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .model-grid .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .model-grid .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .model-grid .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .progress { height: 6px; background: var(--surface-2); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .progress div { height: 100%; background: var(--series-1); border-radius: 3px; }
+  .model-note { font-size: 13px; color: var(--text-secondary); margin-top: 14px; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .switch input:disabled + span { opacity: .4; }
+
+  /* high scores */
+  .records { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .rec { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; cursor: pointer; background: none; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; }
+  .rec:hover { border-color: var(--series-1); }
+  .rec.empty { cursor: default; }
+  .rec.empty:hover { border-color: var(--border); }
+  .rec .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .rec .big { font-size: 26px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .rec .sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+  .rec .now { font-size: 12px; color: var(--text-secondary); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .rec .live { color: var(--good); }
+  .rec-note { font-size: 12px; margin-top: 12px; }
+
+  footer { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; color: var(--text-muted); font-size: 12px; }
+  footer a { color: var(--text-secondary); }
+
+  @media (max-width: 820px) {
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .records { grid-template-columns: repeat(2, 1fr); }
+    .tile .hero { font-size: 38px; }
+  }
+  @media (max-width: 520px) {
+    main { padding: 14px 10px 30px; }
+    td, th { padding: 6px 5px; font-size: 13px; }
+    .heat { grid-template-columns: 54px repeat(24, 1fr); gap: 1px; }
+    .heat .cell { height: 11px; }
+    .heat .dlabel { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Bark Counter</h1>
+    <span class="muted" id="clock"></span>
+  </header>
+
+  <section class="tiles">
+    <div class="card tile">
+      <div class="label">Today</div>
+      <div class="hero" id="t-today">-</div>
+      <div class="sub" id="t-today-sub"></div>
+    </div>
+    <div class="card tile">
+      <div class="label">Last bark</div>
+      <div class="big" id="t-last">-</div>
+      <div class="sub" id="t-last-sub"></div>
+    </div>
+    <div class="card tile">
+      <div class="label">7-day average</div>
+      <div class="big" id="t-avg">-</div>
+      <div class="sub" id="t-avg-sub"></div>
+    </div>
+    <div class="card tile">
+      <div class="label">Mic</div>
+      <div class="status" id="t-mic"><span class="icon">&#9679;</span><span>-</span></div>
+      <div class="meter" id="t-meter" title="Sound level, -90 to 0 dBFS. The line marks the room background.">
+        <div class="fill" id="t-meter-fill" style="width:0"></div>
+        <div class="floor" id="t-meter-floor" style="display:none"></div>
+      </div>
+      <div class="sub" id="t-mic-sub"></div>
+    </div>
+  </section>
+
+  <section class="card" id="records">
+    <div class="card-head">
+      <h2>High scores</h2>
+      <span class="muted">Click one to open that day</span>
+    </div>
+    <div class="records" id="r-grid"></div>
+    <div class="muted rec-note" id="r-note"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Last 30 days</h2>
+      <span class="muted">Click a day to open it below</span>
+    </div>
+    <div class="chart" id="c-days"></div>
+  </section>
+
+  <section class="card" id="day">
+    <div class="card-head">
+      <div>
+        <div class="day-title" id="d-title">-</div>
+        <div class="muted" id="d-sub"></div>
+      </div>
+      <div class="controls">
+        <button id="d-prev" aria-label="Previous day">&lsaquo;</button>
+        <input type="date" id="d-date">
+        <button id="d-next" aria-label="Next day">&rsaquo;</button>
+        <button id="d-today">Today</button>
+        <button id="d-zip" title="Download every clip for the day shown, with a list of how each one was counted">Download clips</button>
+        <button id="d-clear" title="Remove every event, near miss, label and clip for the day shown">Clear this day</button>
+      </div>
+    </div>
+    <div class="chart" id="c-hours"></div>
+    <div class="review-bar" id="d-review-bar">
+      <span id="d-review"></span>
+      <button id="d-confirm" title="Labels every bark event on this day that you haven't labelled yet as a real bark">Mark the rest as barks</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead id="d-events-head"></thead>
+        <tbody id="d-events"></tbody>
+      </table>
+    </div>
+    <details class="near" id="d-near-wrap" open>
+      <summary id="d-near-title">Near misses</summary>
+      <div class="muted" style="font-size:12px;margin-top:6px">Sounds that might be dog but weren't counted. Mark one as Bark and it's added to the day's total.</div>
+      <div class="table-wrap">
+        <table>
+          <thead id="d-near-head"></thead>
+          <tbody id="d-near"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Last 4 weeks by hour</h2>
+      <span class="muted">Click a row to open that day</span>
+    </div>
+    <div class="heat" id="c-heat"></div>
+    <div class="legend" id="c-heat-legend"></div>
+  </section>
+
+  <section class="card" id="model">
+    <div class="card-head">
+      <h2>Personal model</h2>
+      <span class="muted">Learns your dog's bark from your Bark / Not a bark labels</span>
+    </div>
+    <div class="model-grid" id="m-grid"></div>
+    <div class="model-note" id="m-note"></div>
+    <div class="settings-actions">
+      <button id="m-train">Train</button>
+      <label class="switch"><input type="checkbox" id="m-use"><span>Use my model to decide what counts</span></label>
+      <span class="msg" id="m-msg"></span>
+    </div>
+  </section>
+
+  <section class="card" id="settings">
+    <div class="card-head">
+      <h2>Settings</h2>
+      <span class="muted">Changes apply immediately. Reset returns everything to the compose.yaml values.</span>
+    </div>
+    <div class="settings-grid" id="s-fields"></div>
+    <div class="settings-actions">
+      <button id="s-save">Save changes</button>
+      <button id="s-reset">Reset to defaults</button>
+      <span class="msg" id="s-msg"></span>
+    </div>
+  </section>
+
+  <footer>
+    <span>Download:</span>
+    <a href="export/events.csv">Bark and howl events (CSV)</a>
+    <a href="export/daily.csv">Daily totals (CSV)</a>
+    <a href="export/near_misses.csv">Near misses (CSV)</a>
+    <span>Labels change the counts: "Not a bark" removes an event, "Bark" on a near miss adds it.</span>
+  </footer>
+</main>
+<div id="tooltip"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { status: null, selected: null, days: [], day: null, heat: [], changeKey: undefined, today: null, tz: null, settings: null, model: null, records: null };
+
+// ---------- helpers
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.json();
+}
+const parseDay = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDay = (s, opts) => parseDay(s).toLocaleDateString(undefined, opts);
+// clock times always shown in the server's timezone, whatever the viewing device is set to
+const tz = () => (state.tz ? { timeZone: state.tz } : {});
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", ...tz() });
+const fmtTimeSec = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit", ...tz() });
+const isoToDay = (iso) => new Date(iso).toLocaleDateString("en-CA", tz());
+const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function ago(seconds) {
+  if (seconds < 60) return "just now";
+  const m = Math.floor(seconds / 60);
+  if (m < 60) return plural(m, "min") + " ago";
+  const h = Math.floor(m / 60);
+  if (h < 24) return plural(h, "hr") + " ago";
+  return plural(Math.floor(h / 24), "day") + " ago";
+}
+function hourLabel(h) {
+  const ap = h < 12 ? "am" : "pm";
+  const hh = h % 12 === 0 ? 12 : h % 12;
+  return hh + ap;
+}
+function niceMax(v) {
+  if (v <= 4) return 4;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+
+// ---------- tooltip
+const tip = $("tooltip");
+function showTip(html, ev) {
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const pad = 12, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY - h - pad;
+  if (x + w > window.innerWidth - 4) x = ev.clientX - w - pad;
+  if (y < 4) y = ev.clientY + pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+// ---------- bar chart (single series, rounded data-ends on the baseline)
+function barChart(el, values, opts) {
+  const W = Math.max(280, el.clientWidth), H = opts.height || 170;
+  const m = { l: 34, r: 6, t: 8, b: 22 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const ymax = niceMax(Math.max(1, ...values));
+  const n = values.length, slot = pw / n, bw = Math.max(1, slot - 2);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${opts.label}">`;
+  s += `<g class="axis">`;
+  for (const f of [0, 0.5, 1]) {
+    const y = m.t + ph - f * ph;
+    s += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/>`;
+    s += `<text x="${m.l - 6}" y="${y + 4}" text-anchor="end">${Math.round(f * ymax)}</text>`;
+  }
+  values.forEach((_, i) => {
+    const lab = opts.xLabel(i);
+    if (lab) s += `<text x="${m.l + i * slot + slot / 2}" y="${H - 6}" text-anchor="middle">${lab}</text>`;
+  });
+  s += `</g>`;
+  values.forEach((v, i) => {
+    const x = m.l + i * slot + 1;
+    if (v > 0) {
+      const h = Math.max(2, (v / ymax) * ph), y = m.t + ph - h, r = Math.min(4, bw / 2, h);
+      const cls = "bar" + (opts.selected === i ? " selected" : "");
+      s += `<path class="${cls}" d="M${x},${m.t + ph} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${m.t + ph} Z"/>`;
+    }
+    s += `<rect class="hit" data-i="${i}" x="${m.l + i * slot}" y="${m.t}" width="${slot}" height="${ph}"/>`;
+  });
+  s += `</svg>`;
+  el.innerHTML = s;
+  el.querySelectorAll(".hit").forEach((r) => {
+    const i = +r.dataset.i;
+    r.addEventListener("mousemove", (ev) => showTip(opts.tooltip(i), ev));
+    r.addEventListener("mouseleave", hideTip);
+    if (opts.onClick) r.addEventListener("click", () => { hideTip(); opts.onClick(i); });
+  });
+}
+
+// ---------- renderers
+function renderStatus() {
+  const s = state.status;
+  $("clock").textContent = new Date(s.now).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...tz() });
+
+  $("t-today").textContent = s.today;
+  let sub = plural(s.today_events, "event");
+  if (s.howls_today) sub += ` · ${plural(s.howls_today, "howl")}`;
+  if (s.near_misses_today) sub += ` · ${plural(s.near_misses_today, "near miss")}`.replace("near misss", "near misses");
+  if (s.unreviewed_today) sub += ` · ${s.unreviewed_today} to label`;
+  $("t-today-sub").textContent = sub;
+
+  if (s.last_bark) {
+    $("t-last").textContent = fmtTime(s.last_bark);
+    const secs = (new Date(s.now) - new Date(s.last_bark)) / 1000;
+    const barkDay = isoToDay(s.last_bark);
+    $("t-last-sub").textContent = (barkDay === s.today_date ? "" : fmtDay(barkDay, { month: "short", day: "numeric" }) + " · ") + ago(secs);
+  } else {
+    $("t-last").textContent = "None yet";
+    $("t-last-sub").textContent = "";
+  }
+
+  if (s.avg7 === null) {
+    $("t-avg").textContent = "-";
+    $("t-avg-sub").textContent = "Not enough history yet";
+  } else {
+    $("t-avg").textContent = s.avg7 + " / day";
+    const diff = Math.round(s.today - s.avg7);
+    const rel = diff === 0 ? "Today is right on average" : `Today: ${Math.abs(diff)} ${diff > 0 ? "above" : "below"} so far`;
+    $("t-avg-sub").textContent = `${rel} · from ${plural(s.avg7_days, "day")}`;
+  }
+
+  const mic = s.mic, el = $("t-mic");
+  let icon, color, text, micSub = "";
+  if (mic.connected && mic.test) {
+    icon = "&#9680;"; color = "var(--warning)"; text = "Self-test running";
+    micSub = "Test audio from inside the container, not counted";
+  } else if (mic.connected && mic.level_db !== null && mic.level_db <= -100) {
+    // a working mic always picks up some room noise; dead silence means a wire is off
+    icon = "&#9650;"; color = "var(--warning)"; text = "No sound from mic";
+    micSub = `Connected, but the mic is sending silence - check the wiring · ${mic.peer}`;
+  } else if (mic.connected) {
+    icon = "&#9679;"; color = "var(--good)"; text = "Listening";
+    micSub = `${mic.peer} · since ${fmtTime(mic.since)}`;
+  } else {
+    icon = "&#10005;"; color = "var(--critical)"; text = "Mic offline";
+    micSub = mic.last_audio_age_s === null ? "No audio since the server started" : "Last heard " + ago(mic.last_audio_age_s);
+  }
+  el.innerHTML = `<span class="icon" style="color:${color}">${icon}</span><span>${text}</span>`;
+  const fill = $("t-meter-fill"), floor = $("t-meter-floor");
+  if (mic.connected && mic.level_db !== null) {
+    const pct = (db) => Math.max(0, Math.min(100, ((db + 90) / 90) * 100));
+    fill.style.width = pct(mic.level_db) + "%";
+    if (mic.background_db !== null) { floor.style.display = "block"; floor.style.left = pct(mic.background_db) + "%"; }
+    const room = mic.background_db !== null ? ` (room ${Math.round(mic.background_db)})` : "";
+    const scores = mic.bark_score !== null ? ` · bark score ${mic.bark_score.toFixed(2)}, howl ${mic.howl_score.toFixed(2)}` : "";
+    micSub = `${Math.round(mic.level_db)} dBFS${room}${scores} · ` + micSub;
+  } else {
+    fill.style.width = "0"; floor.style.display = "none";
+  }
+  $("t-mic-sub").textContent = micSub;
+}
+
+function renderDays() {
+  const days = state.days;
+  const sel = days.findIndex((d) => d.date === state.selected);
+  barChart($("c-days"), days.map((d) => d.barks), {
+    label: "Barks per day, last 30 days",
+    selected: sel,
+    xLabel: (i) => (i % 5 === (days.length - 1) % 5 ? fmtDay(days[i].date, { month: "numeric", day: "numeric" }) : ""),
+    tooltip: (i) => `${fmtDay(days[i].date, { weekday: "short", month: "short", day: "numeric" })}<br><b>${plural(days[i].barks, "bark")}</b>${days[i].howls ? "<br>" + plural(days[i].howls, "howl") : ""}`,
+    onClick: (i) => selectDay(days[i].date),
+  });
+}
+
+function renderDay() {
+  const d = state.day;
+  const isToday = d.date === state.today;
+  $("d-title").textContent = (isToday ? "Today, " : "") + fmtDay(d.date, { weekday: "long", month: "long", day: "numeric" });
+  let dsub = plural(d.total, "bark");
+  if (d.howls) dsub += ` · ${plural(d.howls, "howl")}`;
+  dsub += ` · ${plural(d.events.length, "event")}`;
+  if (d.near_misses.length) dsub += ` · ${d.near_misses.length} near miss${d.near_misses.length === 1 ? "" : "es"}`;
+  $("d-sub").textContent = dsub;
+  $("d-date").value = d.date;
+  $("d-date").max = state.today;
+  $("d-next").disabled = isToday;
+
+  barChart($("c-hours"), d.hours, {
+    label: "Barks per hour",
+    height: 150,
+    xLabel: (i) => (i % 3 === 0 ? hourLabel(i) : ""),
+    tooltip: (i) => `${hourLabel(i)} - ${hourLabel((i + 1) % 24)}<br><b>${plural(d.hours[i], "bark")}</b>`,
+  });
+
+  const items = d.events.concat(d.near_misses);
+  const showModel = items.some((i) => i.model_p !== null);
+  const modelHead = showModel ? `<th class="num" title="How sure your personal model is that it's a bark (0-1). Grey = only a guess; it didn't decide this one.">Model</th>` : "";
+  const modelCell = (i) => (showModel ? `<td class="num ${i.model_preview ? "guess" : ""}">${i.model_p === null ? "-" : i.model_p.toFixed(2)}</td>` : "");
+
+  $("d-events-head").innerHTML = `<tr><th>Time</th><th></th><th>Label</th><th>Type</th><th class="num">Count</th><th class="num">Score</th>${modelHead}<th class="num">Level</th><th class="num">Length</th></tr>`;
+  const tb = $("d-events");
+  if (!d.events.length) {
+    tb.innerHTML = `<tr><td colspan="${showModel ? 9 : 8}" class="empty">No barks recorded on this day.</td></tr>`;
+  } else {
+    tb.innerHTML = d.events.map((e) => `
+      <tr class="${e.label === "no" ? "rejected" : ""}">
+        <td class="strike">${fmtTimeSec(e.time)}</td>
+        <td class="act">${playButton(e)}</td>
+        <td class="act">${labelButtons(e)}</td>
+        <td class="strike ${e.type === "howl" ? "type-howl" : ""}">${e.type === "howl" ? "Howl" : "Bark"}</td>
+        <td class="num strike">${e.count}</td>
+        <td class="num">${e.score.toFixed(2)}</td>
+        ${modelCell(e)}
+        <td class="num">${lvl(e.level)}</td>
+        <td class="num">${e.duration.toFixed(1)}s</td>
+      </tr>`).join("");
+  }
+
+  const nm = d.near_misses;
+  const nmCounted = nm.filter((n) => n.counted > 0).length;
+  $("d-near-title").textContent = `Near misses (${nm.length}${nmCounted ? `, ${nmCounted} marked as barks` : ""})`;
+  $("d-near-head").innerHTML = `<tr><th>Time</th><th></th><th>Label</th><th class="num">Counted</th><th class="num">Score</th>${modelHead}<th class="num">Level</th><th class="num">Length</th></tr>`;
+  $("d-near").innerHTML = nm.length
+    ? nm.map((n) => `
+      <tr class="${n.label === "no" ? "rejected" : ""}">
+        <td>${fmtTimeSec(n.time)}</td>
+        <td class="act">${playButton(n)}</td>
+        <td class="act">${labelButtons(n)}</td>
+        <td class="num">${n.counted ? n.counted : "-"}</td>
+        <td class="num">${n.score.toFixed(2)}</td>
+        ${modelCell(n)}
+        <td class="num">${lvl(n.level)}</td>
+        <td class="num">${n.duration.toFixed(1)}s</td>
+      </tr>`).join("")
+    : `<tr><td colspan="${showModel ? 8 : 7}" class="empty">None on this day.</td></tr>`;
+
+  const unlabeled = items.filter((i) => i.type !== "howl" && !i.label);
+  const unconfirmedBarks = d.events.filter((e) => e.type === "bark" && !e.label).length;
+  $("d-review").textContent = unlabeled.length
+    ? `${unlabeled.length} not labelled yet. Play a sound, then mark it Bark or Not a bark.`
+    : items.length ? "Everything on this day is labelled." : "";
+  $("d-confirm").style.display = unconfirmedBarks ? "" : "none";
+  $("d-review-bar").style.display = items.length ? "" : "none";
+
+  document.querySelectorAll("#d-events button[data-play], #d-near button[data-play]").forEach((b) => b.addEventListener("click", () => togglePlay(b.dataset.play, b.dataset.clip)));
+  document.querySelectorAll("#d-events button[data-label], #d-near button[data-label]").forEach((b) => b.addEventListener("click", () => setLabel(b.dataset.id, b.dataset.label, b)));
+}
+
+const lvl = (v) => (v === null || v === undefined ? "-" : `${Math.round(v)} dBFS`);
+function playButton(i) {
+  if (!i.clip) return `<span class="muted" title="No recording kept for this one">-</span>`;
+  const on = player.id === i.id;
+  return `<button data-play="${i.id}" data-clip="${i.clip}" class="${on ? "playing" : ""}">${on ? "Stop" : "Play"}</button>`;
+}
+function labelButtons(i) {
+  if (i.type === "howl") {
+    const no = i.label === "no";
+    return `<button data-id="${i.id}" data-label="${no ? "" : "no"}" class="${no ? "on no" : ""}" aria-pressed="${no}">Not a howl</button>`;
+  }
+  const yes = i.label === "yes", no = i.label === "no";
+  // clicking the active label again clears it
+  return `<button data-id="${i.id}" data-label="${yes ? "" : "yes"}" class="${yes ? "on" : ""}" aria-pressed="${yes}">Bark</button>`
+       + `<button data-id="${i.id}" data-label="${no ? "" : "no"}" class="${no ? "on no" : ""}" aria-pressed="${no}">Not a bark</button>`;
+}
+
+// ---------- audio playback (one clip at a time)
+const player = { audio: new Audio(), id: null };
+player.audio.addEventListener("ended", () => stopPlay());
+player.audio.addEventListener("error", () => { if (player.id) { const b = document.querySelector(`button[data-play="${CSS.escape(player.id)}"]`); stopPlay(); if (b) b.textContent = "Can't play"; } });
+function stopPlay() {
+  player.audio.pause();
+  const old = player.id && document.querySelector(`button[data-play="${CSS.escape(player.id)}"]`);
+  player.id = null;
+  if (old) { old.textContent = "Play"; old.classList.remove("playing"); }
+}
+function togglePlay(id, clip) {
+  if (player.id === id) { stopPlay(); return; }
+  stopPlay();
+  player.id = id;
+  player.audio.src = clip;
+  player.audio.play().catch(() => {});
+  const b = document.querySelector(`button[data-play="${CSS.escape(id)}"]`);
+  if (b) { b.textContent = "Stop"; b.classList.add("playing"); }
+}
+
+function renderHeat() {
+  const rows = [...state.heat].reverse();   // newest on top
+  // fixed steps of 50 barks an hour, so a color always means the same thing: 1-50 ... 351-400, 400+
+  const level = (v) => (v <= 0 ? 0 : Math.min(9, Math.ceil(v / 50)));
+  let h = `<div></div>`;
+  for (let i = 0; i < 24; i++) h += `<div class="hlabel">${i % 6 === 0 ? hourLabel(i) : ""}</div>`;
+  for (const r of rows) {
+    const selected = r.date === state.selected ? " selected" : "";
+    h += `<div class="dlabel${selected}" data-date="${r.date}">${fmtDay(r.date, { weekday: "short", month: "numeric", day: "numeric" })}</div>`;
+    r.hours.forEach((v, i) => {
+      const lv = level(v);
+      const bg = lv ? `background:var(--heat-${lv})` : "";
+      h += `<div class="cell" style="${bg}" data-date="${r.date}" data-h="${i}" data-v="${v}"></div>`;
+    });
+  }
+  const el = $("c-heat");
+  el.innerHTML = h;
+  el.querySelectorAll(".cell").forEach((c) => {
+    c.addEventListener("mousemove", (ev) => showTip(`${fmtDay(c.dataset.date, { weekday: "short", month: "short", day: "numeric" })}, ${hourLabel(+c.dataset.h)} - ${hourLabel((+c.dataset.h + 1) % 24)}<br><b>${plural(+c.dataset.v, "bark")}</b>`, ev));
+    c.addEventListener("mouseleave", hideTip);
+    c.addEventListener("click", () => { hideTip(); selectDay(c.dataset.date); });
+  });
+  el.querySelectorAll(".dlabel").forEach((c) => c.addEventListener("click", () => selectDay(c.dataset.date)));
+
+  let lg = `<span>Barks per hour:</span><span class="sw" style="background:var(--surface-2)" title="0"></span><span>0</span><span style="width:6px"></span><span>1</span>`;
+  for (let i = 1; i <= 9; i++) {
+    const t = i === 9 ? "over 400" : `${(i - 1) * 50 + 1}-${i * 50}`;
+    lg += `<span class="sw" style="background:var(--heat-${i})" title="${t}"></span>`;
+  }
+  $("c-heat-legend").innerHTML = lg + `<span>400+</span><span style="margin-left:6px">(steps of 50)</span>`;
+}
+
+// ---------- high scores
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 60) return sec + " s";
+  const m = Math.floor(sec / 60);
+  if (m < 60) return m + " min";
+  const h = Math.floor(m / 60), mm = m % 60;
+  if (h < 48) return mm ? `${h} h ${mm} m` : `${h} h`;
+  const d = Math.floor(h / 24), hh = h % 24;
+  return hh ? `${d} d ${hh} h` : `${d} d`;
+}
+const fmtShortDay = (iso) => fmtDay(isoToDay(iso), { month: "short", day: "numeric" });
+function fmtRange(a, b) {
+  if (fmtTime(a) === fmtTime(b) && isoToDay(a) === isoToDay(b)) return `${fmtShortDay(a)}, ${fmtTime(a)}`;
+  if (isoToDay(a) === isoToDay(b)) return `${fmtShortDay(a)}, ${fmtTime(a)} – ${fmtTime(b)}`;
+  return `${fmtShortDay(a)} ${fmtTime(a)} – ${fmtShortDay(b)} ${fmtTime(b)}`;
+}
+function renderRecords() {
+  const r = state.records, s = state.status;
+  if (!r || !s) return;
+  const now = new Date(s.now);
+  const tile = (label, big, sub, day, extra = "") =>
+    `<button class="rec${day ? "" : " empty"}" ${day ? `data-day="${day}"` : "disabled"}>
+       <div class="label">${label}</div><div class="big">${big}</div><div class="sub">${sub}</div>${extra}</button>`;
+
+  const minute = r.minute
+    ? tile("Most in a minute", r.minute.value, `${fmtShortDay(r.minute.start)}, ${fmtTime(r.minute.start)}`, isoToDay(r.minute.start))
+    : tile("Most in a minute", "-", "No barks yet", null);
+  const hour = r.hour
+    ? tile("Most in an hour", r.hour.value, fmtRange(r.hour.start, r.hour.end), isoToDay(r.hour.start))
+    : tile("Most in an hour", "-", "No barks yet", null);
+  const day = r.day
+    ? tile("Most in a day", r.day.value, fmtDay(r.day.date, { weekday: "short", month: "short", day: "numeric" }) + (r.day.date === s.today_date ? " (today)" : ""), r.day.date)
+    : tile("Most in a day", "-", "No barks yet", null);
+
+  // quiet: the record, unless the stretch going on right now has beaten it
+  let q = r.quiet ? { ...r.quiet } : null;
+  const nowSecs = s.quiet_since ? (now - new Date(s.quiet_since)) / 1000 : null;
+  if (q && q.ongoing) {
+    if (nowSecs !== null) q.seconds = (now - new Date(q.start)) / 1000;
+    else q.ongoing = false;   // the mic stopped listening since the records were fetched
+  }
+  if (nowSecs !== null && (!q || nowSecs > q.seconds)) {
+    q = { seconds: nowSecs, start: s.quiet_since, end: s.now, ongoing: true, start_kind: "bark" };
+  }
+  let nowLine;
+  if (nowSecs !== null) nowLine = `<div class="now">Now: quiet for ${fmtDur(nowSecs)}</div>`;
+  else if (s.mic.connected && !s.mic.test) nowLine = `<div class="now">Now: mic hearing no sound</div>`;
+  else nowLine = `<div class="now">Now: mic offline</div>`;
+  let quiet;
+  if (q) {
+    const when = q.ongoing ? `Since ${fmtShortDay(q.start)}, ${fmtTime(q.start)} · <span class="live">going on now</span>` : fmtRange(q.start, q.end);
+    quiet = tile("Longest quiet stretch", fmtDur(q.seconds), when, isoToDay(q.start), nowLine);
+  } else {
+    quiet = tile("Longest quiet stretch", "-", "Starts once the mic is listening", null, nowLine);
+  }
+  const html = minute + hour + day + quiet;
+  if (html === renderRecords.last) return;   // only redraw when something visible changed
+  renderRecords.last = html;
+  $("r-grid").innerHTML = html;
+  $("r-grid").querySelectorAll("button[data-day]").forEach((b) => b.addEventListener("click", async () => {
+    await selectDay(b.dataset.day);
+    $("day").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  $("r-note").textContent = r.quiet_tracking_since
+    ? `Quiet stretches only count time the mic was actually listening, starting ${fmtShortDay(r.quiet_tracking_since)}. Barks marked "Not a bark" never count; near misses marked Bark do.`
+    : `Quiet stretches start counting once the mic is listening. Barks marked "Not a bark" never count; near misses marked Bark do.`;
+}
+
+// ---------- data loading
+async function loadDay() {
+  if (!state.selected) return;
+  state.day = await getJSON("api/day?date=" + state.selected);
+  renderDay();
+}
+async function loadAll() {
+  const [days, heat, model, records] = await Promise.all([getJSON("api/days?n=30"), getJSON("api/heatmap?days=28"), getJSON("api/model"), getJSON("api/records")]);
+  state.days = days; state.heat = heat; state.model = model; state.records = records;
+  renderDays(); renderHeat(); renderModel(); renderRecords();
+  await loadDay();
+}
+async function selectDay(day) {
+  if (!day || day > state.today) return;
+  state.selected = day;
+  renderDays(); renderHeat();
+  await loadDay();
+}
+async function postJSON(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function setLabel(id, label, btn) {
+  btn.disabled = true;
+  try { await postJSON("api/label", { id, label: label || null }); }
+  catch (e) { btn.disabled = false; btn.textContent = "Failed - retry"; return; }
+  await pollStatus(true);
+}
+
+async function pollStatus(force) {
+  try {
+    const s = await getJSON("api/status");
+    const rolled = state.today !== null && s.today_date !== state.today;
+    const newEvent = state.changeKey !== undefined && s.change_key !== state.changeKey;
+    // the mic started or stopped listening: refresh the records' quiet stretch
+    const listenChanged = state.status && (state.status.quiet_since === null) !== (s.quiet_since === null);
+    if (state.selected === null || (rolled && state.selected === state.today)) state.selected = s.today_date;
+    state.today = s.today_date;
+    state.tz = s.tz;
+    state.status = s;
+    state.changeKey = s.change_key;
+    renderStatus();
+    renderRecords();
+    if (rolled || newEvent || force) await loadAll();
+    else if (listenChanged) { state.records = await getJSON("api/records"); renderRecords(); }
+  } catch (e) {
+    $("t-mic").innerHTML = `<span class="icon" style="color:var(--critical)">&#10005;</span><span>Server unreachable</span>`;
+    $("t-mic-sub").textContent = "Retrying...";
+  }
+}
+
+// ---------- settings panel
+const SETTING_FIELDS = [
+  { key: "mic_gain_db", label: "Mic gain (dB)", step: 1, help: "Boost for the mic before detection. Raise it if barks show up quieter than about -50 dBFS on the page." },
+  { key: "bark_threshold", label: "Bark threshold", step: 0.01, help: "YAMNet score (0-1) needed to count barking. Lower catches more muffled barks; too low starts counting other sounds. Not used while your personal model is switched on." },
+  { key: "near_miss_min", label: "Near-miss floor", step: 0.01, help: "Scores between this and the bark threshold are logged as near misses. Must be below the bark threshold. With your personal model on, this is the lowest score it will look at." },
+  { key: "include_dog_class", label: "Also count the generic \"Dog\" sound", type: "bool", help: "Helps through walls, where barks lose their sharp edge. It can also fire on door creaks and a crying baby." },
+  { key: "howl_threshold", label: "Howl threshold", step: 0.01, help: "YAMNet score needed to count a howl. Sirens and cats scored up to about 0.2 in testing." },
+  { key: "onset_db", label: "Bark above background (dB)", step: 1, help: "How far above the background a bark has to be, measured in the bark range (400-3000 Hz). Lower for quiet, distant barks." },
+  { key: "rise_db", label: "Bark separation (dB)", step: 1, help: "Jump needed to count the next bark in a fast series. Lower if rapid barks merge; raise if one bark counts twice." },
+  { key: "min_dbfs", label: "Minimum level (dBFS)", step: 1, help: "Ignore anything quieter than this in the bark range (400-3000 Hz), however quiet the room is." },
+  { key: "min_gap_ms", label: "Minimum gap between barks (ms)", step: 10, help: "Barks closer together than this count as one. Raise if echoes double-count." },
+  { key: "save_clips", label: "Save audio clips", type: "bool", help: "Keeps a few seconds of audio for each event and near miss so you can play it back. Only sounds that might be dog are kept." },
+  { key: "clip_days", label: "Keep clips for (days)", step: 1, help: "Older clips are deleted automatically. Your labels, and what the personal model learned from them, are kept." },
+  { key: "personal_threshold", label: "Personal model cutoff", step: 0.05, help: "How sure your model has to be (0-1) to count a sound as a bark. Lower counts more. Only used when the model is switched on." },
+];
+
+function renderSettings() {
+  const st = state.settings;
+  if (!st) return;
+  $("s-fields").innerHTML = SETTING_FIELDS.map((f) => {
+    const val = st.effective[f.key], def = st.defaults[f.key];
+    const changed = st.changed.includes(f.key) ? '<span class="changed">changed</span>' : "";
+    const defText = f.type === "bool" ? (def ? "on" : "off") : def;
+    const input = f.type === "bool"
+      ? `<div class="check"><input type="checkbox" id="s-${f.key}" ${val ? "checked" : ""}><span>${val ? "On" : "Off"}</span></div>`
+      : `<input type="number" id="s-${f.key}" value="${val}" step="${f.step}" min="${st.limits[f.key].min}" max="${st.limits[f.key].max}">`;
+    return `<div class="field">
+      <label for="s-${f.key}"><span>${f.label}${changed}</span><span class="def">default ${defText}</span></label>
+      ${input}
+      <div class="help">${f.help}</div>
+    </div>`;
+  }).join("");
+  SETTING_FIELDS.filter((f) => f.type === "bool").forEach((f) => {
+    const cb = $("s-" + f.key);
+    cb.addEventListener("change", () => { cb.nextElementSibling.textContent = cb.checked ? "On" : "Off"; });
+  });
+}
+async function loadSettings() {
+  state.settings = await getJSON("api/settings");
+  renderSettings();
+}
+function settingsMsg(text, ok) {
+  // show the field names used on the page, not the internal setting keys
+  for (const f of SETTING_FIELDS) text = text.split(f.key).join(`"${f.label}"`);
+  const m = $("s-msg");
+  m.textContent = text;
+  m.className = "msg " + (ok ? "ok" : "err");
+}
+const postSettings = postJSON;
+$("s-save").addEventListener("click", async () => {
+  const body = {};
+  for (const f of SETTING_FIELDS) {
+    const el = $("s-" + f.key);
+    if (f.type === "bool") body[f.key] = el.checked;
+    else {
+      if (el.value === "") { settingsMsg(`${f.label} can't be empty`, false); return; }
+      body[f.key] = Number(el.value);
+    }
+  }
+  try {
+    state.settings = await postSettings("api/settings", body);
+    renderSettings();
+    settingsMsg("Saved. New settings are in effect.", true);
+  } catch (e) { settingsMsg(e.message, false); }
+});
+let resetArmed = false;
+$("s-reset").addEventListener("click", async () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    $("s-reset").textContent = "Click again to reset";
+    setTimeout(() => { resetArmed = false; $("s-reset").textContent = "Reset to defaults"; }, 4000);
+    return;
+  }
+  resetArmed = false;
+  $("s-reset").textContent = "Reset to defaults";
+  try {
+    state.settings = await postSettings("api/settings/reset", {});
+    renderSettings();
+    await pollStatus(true);
+    settingsMsg("Reset to the compose.yaml values.", true);
+  } catch (e) { settingsMsg(e.message, false); }
+});
+
+// ---------- personal model card
+const pct = (v) => Math.round(v * 100) + "%";
+function renderModel() {
+  const m = state.model;
+  if (!m) return;
+  const need = m.min_per_class;
+  const tile = (label, n) => `<div><div class="label">${label}</div><div class="big">${n}</div>
+    <div class="progress"><div style="width:${Math.min(100, (n / 30) * 100)}%"></div></div>
+    <div class="sub">${n < need ? `${need - n} more needed to train` : n < 30 ? "Enough to train. 30+ gives a better model." : "Plenty"}</div></div>`;
+  let trained = `<div><div class="label">Model</div><div class="big">Not trained yet</div><div class="sub">Label at least ${need} of each, then press Train.</div></div>`;
+  if (m.trained) {
+    const t = m.meta;
+    trained = `<div><div class="label">Model</div><div class="big">${pct(t.accuracy)} right</div>
+      <div class="sub">Tested on your labels it hadn't seen: caught ${pct(t.barks_caught)} of barks, mistook ${pct(t.false_alarms)} of other sounds for barks.
+      Trained ${new Date(t.trained_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...tz() })} on ${t.n_bark + t.n_not_bark} labels.</div></div>`;
+  }
+  $("m-grid").innerHTML = tile("Labelled Bark", m.labels.bark) + tile("Labelled Not a bark", m.labels.not_bark) + trained;
+
+  let note;
+  if (!m.trained) note = "Every event and near miss keeps a fingerprint of its sound. Once you've labelled enough of them, Train builds a model of what your dog sounds like through the wall, compared with everything else the mic hears. Howls aren't used.";
+  else if (m.in_use) note = `In use. Your model decides whether each possible dog sound counts. A sound is only looked at if its Score is at least ${state.settings ? state.settings.effective.near_miss_min : "the near-miss floor"}. Keep labelling the odd mistake and train again now and then.`;
+  else note = "Trained but not in use yet. Its guess for each sound shows in grey in the Model column, so you can check it against your ears before switching it on.";
+  if (m.trained && m.new_labels_since_training > 0) note += ` ${plural(m.new_labels_since_training, "new label")} since it was trained. Train again to include them.`;
+  $("m-note").textContent = note;
+
+  const train = $("m-train");
+  train.disabled = !m.can_train || m.training;
+  train.textContent = m.training ? "Training..." : m.trained ? "Train again" : "Train";
+  const use = $("m-use");
+  use.disabled = !m.trained;
+  use.checked = m.in_use;
+}
+$("m-train").addEventListener("click", async () => {
+  const btn = $("m-train"), msg = $("m-msg");
+  btn.disabled = true; btn.textContent = "Training...";
+  msg.textContent = ""; msg.className = "msg";
+  try {
+    state.model = await postJSON("api/model/train", {});
+    msg.textContent = "Trained."; msg.className = "msg ok";
+  } catch (e) { msg.textContent = e.message; msg.className = "msg err"; }
+  await loadAll();
+});
+$("m-use").addEventListener("change", async (ev) => {
+  const msg = $("m-msg");
+  try {
+    state.settings = await postJSON("api/settings", { use_personal_model: ev.target.checked });
+    renderSettings();
+    msg.textContent = ev.target.checked ? "Your model now decides what counts." : "Back to YAMNet's score and the bark threshold.";
+    msg.className = "msg ok";
+  } catch (e) { msg.textContent = e.message; msg.className = "msg err"; }
+  await pollStatus(true);
+});
+
+// ---------- wire up
+$("d-prev").addEventListener("click", () => selectDay(addDays(state.selected, -1)));
+$("d-next").addEventListener("click", () => selectDay(addDays(state.selected, 1)));
+$("d-today").addEventListener("click", () => selectDay(state.today));
+$("d-date").addEventListener("change", (e) => selectDay(e.target.value));
+$("d-zip").addEventListener("click", () => { location.href = "export/clips.zip?date=" + state.selected; });
+let clearArmed = null;
+$("d-clear").addEventListener("click", async () => {
+  const btn = $("d-clear");
+  if (clearArmed !== state.selected) {
+    clearArmed = state.selected;
+    btn.textContent = "Click again to clear " + fmtDay(state.selected, { month: "short", day: "numeric" });
+    btn.classList.add("armed");
+    setTimeout(() => { if (clearArmed) { clearArmed = null; btn.textContent = "Clear this day"; btn.classList.remove("armed"); } }, 4000);
+    return;
+  }
+  clearArmed = null;
+  btn.textContent = "Clear this day";
+  btn.classList.remove("armed");
+  btn.disabled = true;
+  try {
+    const r = await fetch("api/clear_day", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date: state.selected }) });
+    if (!r.ok) throw new Error(await r.text());
+  } catch (e) { btn.textContent = "Clear failed - retry"; }
+  btn.disabled = false;
+  await pollStatus(true);
+});
+let confirmArmed = null;
+$("d-confirm").addEventListener("click", async () => {
+  const btn = $("d-confirm");
+  if (confirmArmed !== state.selected) {
+    confirmArmed = state.selected;
+    btn.textContent = "Click again - only if you've marked the wrong ones";
+    btn.classList.add("armed");
+    setTimeout(() => { if (confirmArmed) { confirmArmed = null; btn.textContent = "Mark the rest as barks"; btn.classList.remove("armed"); } }, 5000);
+    return;
+  }
+  confirmArmed = null;
+  btn.textContent = "Mark the rest as barks";
+  btn.classList.remove("armed");
+  btn.disabled = true;
+  try { await postJSON("api/confirm_day", { date: state.selected }); }
+  catch (e) { btn.textContent = "Failed - retry"; }
+  btn.disabled = false;
+  await pollStatus(true);
+});
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderDays(); if (state.day) renderDay(); }, 150); });
+
+(async () => {
+  await pollStatus();
+  await loadSettings();
+  await loadAll();
+  setInterval(pollStatus, 2000);
+  setInterval(loadAll, 60000);
+})();
+</script>
+</body>
+</html>

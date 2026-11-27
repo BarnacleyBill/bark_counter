@@ -1,0 +1,51 @@
+services:
+  barkcounter:
+    build: .
+    image: barkcounter:local
+    container_name: barkcounter
+    restart: unless-stopped
+    ports:
+      - "5055:5055"            # raw audio from the ESP32-S3 (not HTTP, so not via Caddy)
+    # web page on 8080 is NOT published - Caddy reaches it over proxy_net
+    environment:
+      TZ: America/New_York     # decides where the daily count rolls over
+      STATUS_EVERY: "60"       # seconds between "listening" lines in the log
+      # --- tuning DEFAULTS ---
+      # Anything changed on the web page's Settings panel overrides these
+      # (saved in data/settings.json) until you click "Reset to defaults".
+      MIC_GAIN_DB: "0"         # boost for the mic before detection
+      BARK_THRESHOLD: "0.25"   # YAMNet bark score needed, 0-1. Lower = more sensitive
+      NEAR_MISS_MIN: "0.08"    # scores from here up to the threshold are logged as near misses
+      INCLUDE_DOG_CLASS: "false"  # also count YAMNet's generic "Dog" sound (helps through walls)
+      HOWL_THRESHOLD: "0.35"   # YAMNet howl score needed to count a howl
+      ONSET_DB: "10"           # bark must be this many dB above the background (bark range, 400-3000 Hz)
+      RISE_DB: "12"            # dB jump that separates one bark from the next
+      MIN_DBFS: "-55"          # ignore anything quieter than this (bark range)
+      MIN_GAP_MS: "150"        # barks closer than this count as one
+      SAVE_CLIPS: "true"       # keep short audio clips of events and near misses for playback
+      CLIP_DAYS: "14"          # clips older than this are deleted automatically
+      USE_PERSONAL_MODEL: "false"  # switch on from the web page once the model is trained
+      PERSONAL_THRESHOLD: "0.5"    # how sure the personal model must be to count a bark
+    # Public read-only page (your own address, served by Cloudflare R2).
+    # r2.secret holds PUBLIC_R2_ENDPOINT, PUBLIC_R2_BUCKET, PUBLIC_R2_ACCESS_KEY_ID and
+    # PUBLIC_R2_SECRET_ACCESS_KEY. It's mounted as a file (not environment variables) so the
+    # key never shows in `docker inspect`. Owned by root, mode 600: edit with sudo.
+    secrets:
+      - r2
+    volumes:
+      - ./data:/data           # counts, events, labels, clips, settings, personal model
+    networks:
+      - default
+      - proxy_net
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  proxy_net:
+    external: true
+
+secrets:
+  r2:
+    file: ./r2.secret
