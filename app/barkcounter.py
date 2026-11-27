@@ -1053,11 +1053,23 @@ def streaks(store, listen, now):
     days = _day_range(first, yesterday)
     kept = []              # (day, barks) for days that aren't skipped
     skipped = 0
+    skipped_list = []
     for d in days:
         if outage(d) > STREAK_SKIP_OUTAGE:
             skipped += 1
+            skipped_list.append(d)
         else:
             kept.append((d, store.counts.get(d, 0)))
+
+    def first_reach(flags, n):
+        run_len = 0
+        for d, ok in flags:
+            if ok is None:
+                continue
+            run_len = run_len + 1 if ok else 0
+            if run_len >= n:
+                return d
+        return None
 
     def run(flags):
         best = cur = None
@@ -1079,7 +1091,8 @@ def streaks(store, listen, now):
         busy_flags.append((d, None if not before else v > sum(before) / len(before)))
     quiet_flags = [(d, v < QUIET_DAY_UNDER) for d, v in kept]
     return {"busy": run(busy_flags), "quiet": run(quiet_flags), "quiet_under": QUIET_DAY_UNDER,
-            "skipped_days": skipped}
+            "skipped_days": skipped, "skipped_list": skipped_list,
+            "busy_7_day": first_reach(busy_flags, 7)}
 
 
 def spell_records(store):
@@ -1105,6 +1118,208 @@ def spell_records(store):
     return {"longest": longest, "most_in_day": most}
 
 
+# ---------------------------------------------------------------- achievements (public page)
+CHAIN_GAP = 4.0       # multi-bark medals: each bark within this many seconds of the one before
+SPREE_GAP = 60.0      # spree medals: a full minute of quiet ends the spree
+RECENT_MEDALS = 900   # medals from the last 15 minutes go to the page's live medal feed
+MULTI_NAMES = {2: "Double Bark", 3: "Triple Bark", 4: "Overbark", 5: "Barktacular", 6: "Barktrocity",
+               7: "Barkimanjaro", 8: "Barktastrophe", 9: "Barkpocalypse", 10: "Barkionaire"}
+SPREE_NAMES = {5: "Barking Spree", 10: "Barking Frenzy", 15: "Running Riot", 20: "Rampage",
+               25: "Untouchable", 30: "Invincible", 35: "Inconceivable", 40: "Unfrigginbarkable"}
+TIERS = [("normal", "Normal", 250), ("heroic", "Heroic", 500), ("legendary", "Legendary", 1000),
+         ("mythic", "Mythic", 1500)]
+MILESTONES = [("m10k", "10K", 10000), ("m25k", "25K", 25000), ("m50k", "50K", 50000),
+              ("finish", "Finish the Fight", 100000)]
+
+
+def _runs(times, gap):
+    """Split sorted bark times into runs where each bark is within `gap` s of the one before."""
+    runs, cur = [], []
+    for t in times:
+        if cur and t - cur[-1] > gap:
+            runs.append(cur)
+            cur = []
+        cur.append(t)
+    if cur:
+        runs.append(cur)
+    return runs
+
+
+def _covered(spans, a, b):
+    """True when the mic was listening for the whole of a..b (one merged listening span)."""
+    return any(s <= a and e >= b for s, e in spans)
+
+
+def achievements(store, listen, now, log_entries, streak_info):
+    times = [t for t in store.all_bark_times() if t <= now]
+    today = today_str()
+    iso = lambda t: datetime.fromtimestamp(t, TZ).isoformat(timespec="seconds")
+    day_of = lambda t: datetime.fromtimestamp(t, TZ).strftime("%Y-%m-%d")
+
+    # ---- counted medals: each chain or spree counts once, at the highest medal it reached
+    multi = {lv: {"today": 0, "all": 0} for lv in MULTI_NAMES}
+    spree = {lv: {"today": 0, "all": 0} for lv in SPREE_NAMES}
+    recent = []
+    for group, gap, table in (("multi", CHAIN_GAP, multi), ("spree", SPREE_GAP, spree)):
+        for run in _runs(times, gap):
+            n = len(run)
+            if group == "multi":
+                if n < 2:
+                    continue
+                lv = min(n, 10)
+                name = MULTI_NAMES[lv]
+            else:
+                if n < 5:
+                    continue
+                lv = min(n // 5 * 5, 40)
+                name = SPREE_NAMES[lv]
+            table[lv]["all"] += 1
+            if day_of(run[-1]) == today:
+                table[lv]["today"] += 1
+            if now - run[-1] <= RECENT_MEDALS:
+                recent.append({"group": group, "level": lv, "name": name,
+                               "id": f"{group}-{run[0]:.2f}", "at": iso(run[-1])})
+    recent.sort(key=lambda r: r["at"])
+    medals = {
+        "multi": [{"level": lv, "name": MULTI_NAMES[lv], **multi[lv]} for lv in MULTI_NAMES],
+        "spree": [{"level": lv, "name": SPREE_NAMES[lv], **spree[lv]} for lv in SPREE_NAMES],
+    }
+
+    # ---- one-time badges: the moment each was first earned (epoch seconds) or None
+    earned = {}
+    spans = listen.merged(now)
+    first_day = store.first_day()
+    finished = []
+    if first_day:
+        yesterday = (now_local().date() - timedelta(days=1)).isoformat()
+        if first_day <= yesterday:
+            finished = _day_range(first_day, yesterday)
+
+    def nth_on_day(d, k):
+        """Time of the k-th bark (1-based) on day d."""
+        s, e = _midnight(d), _midnight(_next_day(d))
+        dt = times[bisect_left(times, s):bisect_left(times, e)]
+        return dt[k - 1] if 0 < k <= len(dt) else s
+
+    for key, _, need in TIERS:
+        for d in sorted(store.counts):
+            if store.counts[d] >= need:
+                earned[key] = nth_on_day(d, need)
+                break
+
+    t = first_over(times, 3600, 99)
+    earned["century"] = t
+
+    earned["night_owl"] = next((t for t in times if 2 <= datetime.fromtimestamp(t, TZ).hour < 4), None)
+    earned["wake_me"] = next((t for t in times if datetime.fromtimestamp(t, TZ).hour < 5), None)
+
+    # quiet badges only count time the mic was listening
+    for d in _day_range(first_day, today) if first_day else []:
+        s = _midnight(d)
+        e = s + 6 * 3600
+        if "active_camo" not in earned and e <= now and _covered(spans, s, e) \
+                and bisect_left(times, e) == bisect_left(times, s):
+            earned["active_camo"] = e
+    for d in finished:
+        s, e = _midnight(d), _midnight(_next_day(d))
+        if store.counts.get(d, 0) == 0 and _covered(spans, s, e) \
+                and bisect_left(times, e) == bisect_left(times, s):
+            earned["perfection"] = e
+            break
+    skipped = set(streak_info.get("skipped_list", [])) if streak_info else set()
+    for d in finished[1:]:                       # the first day was only partly tracked
+        if d not in skipped and store.counts.get(d, 0) < QUIET_DAY_UNDER:
+            earned["monk_mode"] = _midnight(_next_day(d))
+            break
+    for k, (a, b) in enumerate(spans):
+        if "cryo_sleep" in earned:
+            break
+        end = now if (listen.open and k == len(spans) - 1) else b
+        for g in quiet_in_span(times, a, end):
+            if g[1] - g[0] >= 6 * 3600:
+                earned["cryo_sleep"] = g[0] + 6 * 3600
+                break
+
+    # headshot: one bark, nothing for 30 minutes either side, mic listening the whole hour
+    for i, t in enumerate(times):
+        before = times[i - 1] if i else None
+        after = times[i + 1] if i + 1 < len(times) else None
+        if (before is None or t - before >= 1800) and (after is None or after - t >= 1800) \
+                and t + 1800 <= now and _covered(spans, t - 1800, t + 1800):
+            earned["headshot"] = t + 1800
+            break
+
+    for d in _day_range(first_day, today) if first_day else []:
+        if all(v > 0 for v in store.hourly(d)):
+            earned["extermination"] = nth_on_day(d, store.counts.get(d, 0))
+            break
+
+    howls = [e for e in store.events if e["type"] == "howl" and store.labels.get(e["id"]) != "no"]
+    if howls:
+        earned["the_flood"] = min(h["ts"].timestamp() for h in howls)
+
+    for key, _, n in MILESTONES:
+        earned[key] = times[n - 1] if len(times) >= n else None
+
+    # early on every record falls within minutes, so only a record that had stood a full day counts
+    beaten = sorted((r for r in log_entries if r["old"] is not None and (r["stood"] or 0) >= 86400),
+                    key=lambda r: r["at"])
+    if beaten:
+        earned["record_breaker"] = datetime.fromisoformat(beaten[0]["at"]).timestamp()
+    by_day = {}
+    for r in beaten:
+        if r["record"] in ("minute", "hour", "day"):
+            by_day.setdefault(r["at"][:10], {})[r["record"]] = datetime.fromisoformat(r["at"]).timestamp()
+    for d in sorted(by_day):
+        if len(by_day[d]) == 3:
+            earned["triple_crown"] = max(by_day[d].values())
+            break
+    hot = streak_info.get("busy_7_day") if streak_info else None
+    if hot:
+        earned["hot_streak"] = _midnight(_next_day(hot))
+
+    others = [k for k, *_ in BADGES if k != "vidmaster"]
+    if all(earned.get(k) for k in others):
+        earned["vidmaster"] = max(earned[k] for k in others)
+
+    badges = []
+    for key, name, group, rule in BADGES:
+        t = earned.get(key)
+        badges.append({"id": key, "name": name, "group": group, "rule": rule,
+                       "earned": None if t is None else iso(t)})
+    return {"medals": medals, "badges": badges, "recent": recent,
+            "unlocked": sum(1 for b in badges if b["earned"]) +
+                        sum(1 for g in medals.values() for m in g if m["all"]),
+            "total": len(badges) + len(MULTI_NAMES) + len(SPREE_NAMES)}
+
+
+BADGES = [
+    # id, name, group, rule
+    ("normal", "Normal", "tier", "250 barks in a day"),
+    ("heroic", "Heroic", "tier", "500 barks in a day"),
+    ("legendary", "Legendary", "tier", "1,000 barks in a day"),
+    ("mythic", "Mythic", "tier", "1,500 barks in a day"),
+    ("cryo_sleep", "Cryo Sleep", "quiet", "6 hours of quiet while the mic was listening"),
+    ("monk_mode", "Monk Mode", "quiet", "A full day under 50 barks"),
+    ("perfection", "Perfection", "quiet", "A full day with zero barks, mic listening the whole time"),
+    ("night_owl", "Night Owl", "night", "A bark between 2 and 4 AM"),
+    ("wake_me", "Wake Me When You Need Me", "night", "First bark of the day before 5 AM"),
+    ("active_camo", "Active Camo", "night", "No barks from midnight to 6 AM, mic listening"),
+    ("century", "Century", "record", "100 barks in one hour"),
+    ("extermination", "Extermination", "record", "At least one bark in all 24 hours of a day"),
+    ("headshot", "Headshot", "record", "One lone bark with 30 minutes of silence on both sides"),
+    ("record_breaker", "Record Breaker", "record", "Break a record that stood a day or more"),
+    ("triple_crown", "Triple Crown", "record", "Minute, hour and day records all fall on one day"),
+    ("hot_streak", "Hot Streak", "record", "A 7-day busy streak"),
+    ("the_flood", "The Flood", "record", "His first howl"),
+    ("m10k", "10K", "lifetime", "10,000 barks all time"),
+    ("m25k", "25K", "lifetime", "25,000 barks all time"),
+    ("m50k", "50K", "lifetime", "50,000 barks all time"),
+    ("finish", "Finish the Fight", "lifetime", "100,000 barks all time"),
+    ("vidmaster", "Vidmaster", "lifetime", "Earn every other badge"),
+]
+
+
 def history(store, listen, now):
     log_ = record_log(store, listen, now)
     marks = {}
@@ -1118,13 +1333,15 @@ def history(store, listen, now):
     days_since = None
     if log_:
         days_since = (date.fromisoformat(today) - date.fromisoformat(log_[0]["at"][:10])).days
+    streak_info = streaks(store, listen, now)
     return {
+        "achievements": achievements(store, listen, now, log_, streak_info),
         "records": log_,
         "days_since_record": days_since,
         "months": monthly_totals(store),
         "calendar": calendar,
         "schedule": schedule(store),
-        "streaks": streaks(store, listen, now),
+        "streaks": streak_info,
         "spells": spell_records(store),
     }
 

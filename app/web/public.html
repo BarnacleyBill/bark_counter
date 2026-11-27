@@ -217,6 +217,43 @@
     .tr .pb, .tr .pa .flashw { display: none; }
   }
 
+  /* ---------- achievements */
+  .ach-sub { font-size: 22px; color: var(--warning); letter-spacing: 2px; margin: 14px 0 2px; }
+  .ach-group { font-size: 17px; color: var(--text-muted); letter-spacing: 1px; margin: 10px 0 6px; }
+  .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .ach { border: 1px solid var(--border); border-radius: 8px; padding: 8px 6px 6px; text-align: center; min-width: 0; cursor: default; }
+  .ach svg { width: 60px; height: 60px; display: block; margin: 0 auto 4px; overflow: visible; }
+  .ach .an { font-size: 16px; color: var(--text-primary); line-height: 1.05; overflow-wrap: anywhere; }
+  .ach .ad { font-size: 15px; color: var(--text-muted); line-height: 1.1; margin-top: 2px; }
+  .ach .ad b { color: var(--warning); font-weight: normal; }
+  .ach.locked svg { filter: grayscale(1) brightness(.55); opacity: .5; }
+  .ach.locked .an { color: var(--text-muted); }
+  .ach.fresh { border-color: var(--warning); animation: fresh 1.6s ease-in-out infinite alternate; }
+  @keyframes fresh { to { box-shadow: 0 0 0 2px rgba(250, 178, 25, .35); } }
+  .flick { animation: flick .22s steps(2) infinite; }
+  @keyframes flick { 50% { opacity: .35; } }
+  .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame .5s ease-in-out infinite alternate; }
+  @keyframes flame { to { transform: scale(1.08, 1.14); } }
+  .medal-feed { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-family: "VT323", ui-monospace, monospace; }
+  .medal-feed .mf { display: flex; align-items: center; gap: 6px; background: #0b0b0a; border: 1px solid var(--border);
+    border-radius: 8px; padding: 4px 10px 4px 4px; font-size: 20px; color: var(--warning); }
+  .medal-feed .mf svg { width: 38px; height: 38px; overflow: visible; }
+  .medal-feed .mf.pop { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+  @keyframes pop { from { transform: scale(.2); opacity: 0; } }
+  #unlock { position: fixed; left: 50%; bottom: 18px; z-index: 50; transform: translate(-50%, 140%);
+    transition: transform .45s cubic-bezier(.2, 1.2, .4, 1), visibility 0s .45s; visibility: hidden; display: flex; align-items: center; gap: 12px;
+    background: #161615; border: 2px solid var(--warning); border-radius: 40px; padding: 8px 22px 8px 8px;
+    font-family: "VT323", ui-monospace, monospace; max-width: calc(100vw - 24px); }
+  #unlock.show { transform: translate(-50%, 0); visibility: visible; transition: transform .45s cubic-bezier(.2, 1.2, .4, 1); }
+  #unlock .ub { width: 58px; height: 58px; border-radius: 50%; background: #0b0b0a; display: flex; align-items: center; justify-content: center; flex: none; }
+  #unlock .ub svg { width: 46px; height: 46px; overflow: visible; }
+  #unlock .ut { font-size: 17px; color: var(--text-secondary); letter-spacing: 2px; }
+  #unlock .un { font-size: 28px; color: var(--warning); line-height: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .flick, .flame, .ach.fresh, .medal-feed .mf.pop { animation: none !important; }
+    #unlock { transition: none; }
+  }
+
   /* ---------- history section */
   .hist-head { font-family: "VT323", ui-monospace, monospace; font-size: 32px; letter-spacing: 3px; color: var(--warning);
     border-top: 3px double var(--warning); padding-top: 14px; margin: 26px 0 14px; line-height: 1; }
@@ -401,6 +438,7 @@
         </div>
       </div>
     </div>
+    <div class="medal-feed" id="medal-feed"></div>
   </section>
 
   <section class="tiles">
@@ -438,6 +476,28 @@
     </div>
     <div class="records" id="r-grid"></div>
     <div class="rec-note" id="r-note"></div>
+  </section>
+
+  <section class="card arcade" id="achievements">
+    <div class="arc-head">
+      <span class="arc-title">ACHIEVEMENTS</span>
+      <span class="arc-sub" id="a-count"></span>
+    </div>
+    <div class="ach-sub">MEDALS</div>
+    <div class="rec-note" style="margin-top:0">Counted every time. Today · all time. Each chain or spree counts once, at the highest medal it reached.</div>
+    <div class="ach-group">MULTI-BARK · barks within 4 seconds of each other</div>
+    <div class="ach-grid" id="a-multi"></div>
+    <div class="ach-group">SPREES · barks with no full minute of quiet</div>
+    <div class="ach-grid" id="a-spree"></div>
+    <div class="ach-sub">BADGES</div>
+    <div class="ach-group">DIFFICULTY</div>
+    <div class="ach-grid" id="a-tier"></div>
+    <div class="ach-group">QUIET</div>
+    <div class="ach-grid" id="a-quiet"></div>
+    <div class="ach-group">NIGHT</div>
+    <div class="ach-grid" id="a-night"></div>
+    <div class="ach-group">RECORDS AND LIFETIME</div>
+    <div class="ach-grid" id="a-record"></div>
   </section>
 
   <section class="card">
@@ -492,6 +552,7 @@
   <footer id="foot">Read-only view. Updates about once a minute.</footer>
 </main>
 <div id="tooltip"></div>
+<div id="unlock" role="status" aria-live="polite"></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -815,6 +876,7 @@ function renderBanner(d, stale) {
   $("cap-count").textContent = rc.minute > 0
     ? `${rc.minute} BARK${rc.minute === 1 ? "" : "S"} IN THE LAST MINUTE.`
     : `${rc.two_min} BARK${rc.two_min === 1 ? "" : "S"} IN THE LAST 2 MINUTES.`;
+  renderMedalFeed(d);
   const hs = $("cap-hs");
   hs.hidden = !(pv || state.newRecord || state.danger);
   hs.textContent = state.newRecord ? "NEW HIGH SCORE!!" : "HIGH SCORE IN DANGER";
@@ -952,6 +1014,185 @@ function renderHeat() {
     `${fmtDay(c.dataset.date, { weekday: "short", month: "short", day: "numeric" })}, ${hourLabel(+c.dataset.h)} - ${hourLabel((+c.dataset.h + 1) % 24)}<br><b>${plural(+c.dataset.v, "bark")}</b>`));
 
   $("c-heat-legend").innerHTML = heatLegend();
+}
+
+// ---------- achievements: medal and badge emblems (the laser-eyed dog, six looks)
+const dogSvg = (x, y, sc, fill, eye, eyeR = 18) =>
+  `<g transform="translate(${x},${y}) scale(${sc}) translate(-290,-92)"><path d="${TAB_DOG}" fill="${fill}"/>`
+  + (eye ? `<circle cx="455" cy="188" r="${eyeR}" fill="${eye}"/>` : "") + `</g>`;
+const svgWrap = (inner, label) => `<svg viewBox="0 0 100 100" role="img" aria-label="${esc(label)}">${inner}</svg>`;
+const HEX = "50,6 88,28 88,72 50,94 12,72 12,28";
+
+function multiEmblem(lv, label) {
+  const looks = {
+    2: ["#4a0f0b", "#c0281c", "#ff2a1a", 1], 3: ["#4a0f0b", "#ff2a1a", "#ff2a1a", 1],
+    4: ["#5a120d", "#ff3a1a", "#ff3a1a", 2], 5: ["#6a1a08", "#ff5a1a", "#ff5a1a", 2],
+    6: ["#7a2a08", "#ff7a1a", "#ffd23a", 3], 7: ["#7a2a08", "#ff9a1a", "#ffd23a", 3],
+    8: ["#3a2a05", "#fab219", "#fff", 3], 9: ["#3a2a05", "#fab219", "#fff", 4], 10: ["#3a2a05", "#ffd23a", "#fff", 4],
+  };
+  const [fill, stroke, eye, beams] = looks[lv];
+  const ends = { 1: [43], 2: [28, 58], 3: [20, 43, 66], 4: [12, 33, 53, 74] }[beams];
+  let g = `<polygon points="${HEX}" fill="${fill}" stroke="${stroke}" stroke-width="${lv === 10 ? 5 : 3}"/>`;
+  if (lv >= 8) g += `<polyline points="30,16 40,40 33,56 46,86" fill="none" stroke="${stroke}" stroke-width="2"/>`;
+  g += dogSvg(22, 26, 0.2, "#111", eye);
+  g += `<g class="${lv >= 6 ? "flick" : ""}">` + ends.map((y) => `<line x1="55" y1="45" x2="104" y2="${y}" stroke="${lv >= 8 ? "#ffd23a" : "#ff2a1a"}" stroke-width="2.5"/>`).join("") + `</g>`;
+  if (lv === 10) g += `<polygon points="34,8 40,-4 46,6 50,-8 54,6 60,-4 66,8" fill="#ffd23a"/>`;
+  g += `<circle cx="80" cy="80" r="15" fill="#0b0b0a" stroke="${stroke}" stroke-width="2.5"/><text x="80" y="88" text-anchor="middle" font-family="VT323, monospace" font-size="24" fill="${stroke}">${lv}</text>`;
+  return svgWrap(g, label);
+}
+
+function spreeEmblem(lv, label) {
+  const tier = lv / 5, top = tier === 8, ring = 2 * Math.PI * 38;
+  const color = top ? "#ff2a1a" : tier >= 5 ? "#ff5a1a" : "#ff7a1a";
+  let g = `<circle cx="50" cy="50" r="38" fill="#1c1c1c" stroke="#333" stroke-width="7"/>`;
+  g += `<circle cx="50" cy="50" r="38" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="${(ring * tier / 8).toFixed(1)} ${ring.toFixed(1)}" transform="rotate(-90 50 50)"/>`;
+  g += `<circle cx="50" cy="40" r="${12 + tier}" fill="${color}"/><circle cx="50" cy="40" r="${4 + tier / 2}" fill="#fff"/>`;
+  if (top) g += `<g class="flick"><line x1="70" y1="40" x2="106" y2="40" stroke="#ff2a1a" stroke-width="3"/><line x1="-6" y1="40" x2="30" y2="40" stroke="#ff2a1a" stroke-width="3"/></g>`;
+  g += `<text x="50" y="82" text-anchor="middle" font-family="VT323, monospace" font-size="24" fill="${color}">${lv}</text>`;
+  return svgWrap(g, label);
+}
+
+function tierEmblem(key, label) {
+  let g = "";
+  if (key === "normal") {
+    g = `<circle cx="50" cy="50" r="40" fill="#3a2414" stroke="#cd8a4a" stroke-width="4"/>` + dogSvg(26, 22, 0.18, "#cd8a4a", "#8a2a1a");
+  } else if (key === "heroic") {
+    const leaf = (x, y, r) => `<ellipse cx="${x}" cy="${y}" rx="4" ry="8" transform="rotate(${r} ${x} ${y})" fill="#c0c4c8"/>`;
+    g = `<path d="M2,70 Q-6,40 10,12" fill="none" stroke="#c0c4c8" stroke-width="3"/><path d="M98,70 Q106,40 90,12" fill="none" stroke="#c0c4c8" stroke-width="3"/>`
+      + leaf(0, 55, -20) + leaf(0, 35, -35) + leaf(100, 55, 20) + leaf(100, 35, 35)
+      + `<circle cx="50" cy="50" r="40" fill="#24272a" stroke="#e8ecf0" stroke-width="4"/>` + dogSvg(26, 22, 0.18, "#e8ecf0", "#ff2a1a")
+      + `<line x1="56" y1="39" x2="106" y2="22" stroke="#ff2a1a" stroke-width="3"/>`;
+  } else if (key === "legendary") {
+    g = `<polygon points="50,-10 59,8 76,-4 75,16 96,12 87,30 108,38 90,50 106,64 86,68 94,88 74,84 72,104 56,90 44,108 36,88 18,98 20,78 -2,76 12,60 -6,46 14,38 4,18 24,22 24,0 41,14" fill="#5a3f06"/>`
+      + `<circle cx="50" cy="52" r="38" fill="#3a2a05" stroke="#fab219" stroke-width="5"/>`
+      + `<polygon points="34,6 40,-4 46,5 50,-6 54,5 60,-4 66,6" fill="#fab219"/>`
+      + dogSvg(27, 25, 0.18, "#fab219", "#fff", 20)
+      + `<g class="flick"><line x1="56" y1="42" x2="108" y2="14" stroke="#ff2a1a" stroke-width="3"/><line x1="56" y1="42" x2="108" y2="64" stroke="#ff2a1a" stroke-width="3"/></g><circle cx="56" cy="42" r="5" fill="#ff2a1a"/>`;
+  } else {
+    g = `<g class="flick" stroke="#ff2a1a" stroke-width="2.5"><line x1="50" y1="50" x2="110" y2="-10"/><line x1="50" y1="50" x2="-10" y2="-10"/><line x1="50" y1="50" x2="110" y2="90"/><line x1="50" y1="50" x2="-10" y2="90"/><line x1="50" y1="50" x2="50" y2="-14"/></g>`
+      + `<path class="flame" d="M14,80 Q4,40 24,20 Q22,38 34,34 Q28,6 50,-8 Q46,18 62,16 Q62,0 80,4 Q72,22 86,30 Q100,52 88,80 Z" fill="#ff3bf2" opacity=".85"/>`
+      + `<polygon points="16,46 26,18 54,10 84,24 90,54 76,84 42,90 16,74" fill="#1a0414" stroke="#ff3bf2" stroke-width="4"/>`
+      + `<polyline points="30,20 42,44 34,60 52,86" fill="none" stroke="#ff3bf2" stroke-width="2"/><polyline points="74,26 60,50 72,70" fill="none" stroke="#ff3bf2" stroke-width="2"/>`
+      + dogSvg(26, 26, 0.17, "#ff3bf2", null)
+      + `<circle cx="54" cy="40" r="6" fill="#fff"/><circle cx="44" cy="32" r="4" fill="#ff2a1a"/><circle cx="62" cy="30" r="4" fill="#ff2a1a"/>`;
+  }
+  return svgWrap(g, label);
+}
+
+const glyph = {
+  cryo_sleep: `<g stroke="#bfe0ff" stroke-width="2"><line x1="20" y1="10" x2="20" y2="34"/><line x1="9" y1="16" x2="31" y2="28"/><line x1="9" y1="28" x2="31" y2="16"/></g>`,
+  monk_mode: `<text x="8" y="30" font-family="VT323, monospace" font-size="22" fill="#6da7ec">&lt;50</text>`,
+  perfection: `<text x="10" y="32" font-family="VT323, monospace" font-size="28" fill="#6da7ec">0</text>`,
+  night_owl: `<text x="8" y="92" font-family="VT323, monospace" font-size="18" fill="#d9cfff">2-4AM</text>`,
+  wake_me: `<text x="8" y="92" font-family="VT323, monospace" font-size="18" fill="#d9cfff">&lt;5AM</text>`,
+  century: `<text x="8" y="28" font-family="VT323, monospace" font-size="22" fill="#fab219">100</text>`,
+  extermination: `<text x="8" y="28" font-family="VT323, monospace" font-size="22" fill="#fab219">24H</text>`,
+  headshot: `<g stroke="#ff2a1a" stroke-width="2" fill="none"><circle cx="22" cy="20" r="11"/><line x1="22" y1="4" x2="22" y2="36"/><line x1="6" y1="20" x2="38" y2="20"/></g>`,
+  record_breaker: `<path d="M10,8 H32 V16 A11,11 0 0 1 10,16 Z M21,27 V33 M14,35 H28" fill="#fab219" stroke="#fab219" stroke-width="2"/>`,
+  triple_crown: `<polygon points="8,30 8,12 15,22 21,8 27,22 34,12 34,30" fill="#fab219"/>`,
+  hot_streak: `<path class="flame" d="M20,36 Q8,30 12,18 Q16,24 18,20 Q16,10 24,4 Q24,14 30,18 Q34,30 20,36 Z" fill="#ff7a1a"/>`,
+  the_flood: `<g fill="none" stroke="#3dff4f" stroke-width="2.5"><path d="M6,14 Q12,8 18,14 T30,14 T42,14"/><path d="M6,24 Q12,18 18,24 T30,24 T42,24"/></g>`,
+  m10k: `<text x="8" y="28" font-family="VT323, monospace" font-size="22" fill="#fab219">10K</text>`,
+  m25k: `<text x="8" y="28" font-family="VT323, monospace" font-size="22" fill="#fab219">25K</text>`,
+  m50k: `<text x="8" y="28" font-family="VT323, monospace" font-size="22" fill="#fab219">50K</text>`,
+  finish: `<text x="6" y="28" font-family="VT323, monospace" font-size="22" fill="#fab219">100K</text>`,
+  vidmaster: `<polygon points="21,4 25,15 37,15 27,22 31,34 21,27 11,34 15,22 5,15 17,15" fill="#fab219"/>`,
+};
+
+function badgeEmblem(b) {
+  let g;
+  if (b.group === "tier") return tierEmblem(b.id, b.name);
+  if (b.group === "quiet") {
+    g = `<rect x="4" y="4" width="92" height="92" rx="10" fill="#0f1a26" stroke="#6da7ec" stroke-width="3"/>` + dogSvg(30, 22, 0.22, "#6da7ec", null)
+      + `<line x1="66" y1="43" x2="74" y2="43" stroke="#0f1a26" stroke-width="3"/>`;
+  } else if (b.group === "night") {
+    const camo = b.id === "active_camo";
+    g = `<rect x="4" y="4" width="92" height="92" rx="10" fill="#160d26" stroke="#9b7bff" stroke-width="3"/><circle cx="72" cy="28" r="16" fill="#d9cfff"/><circle cx="79" cy="23" r="14" fill="#160d26"/>`
+      + (camo ? `<g transform="translate(16,20) scale(0.22) translate(-290,-92)"><path d="${TAB_DOG}" fill="none" stroke="#9b7bff" stroke-width="10" stroke-dasharray="22 18"/></g>`
+              : dogSvg(16, 20, 0.22, "#050505", "#ff2a1a", 20));
+  } else {
+    g = `<rect x="4" y="4" width="92" height="92" rx="10" fill="#1c1c1c" stroke="#fab219" stroke-width="3"/>` + dogSvg(34, 30, 0.21, "#fab219", "#ff2a1a");
+  }
+  return svgWrap(g + (glyph[b.id] || ""), b.name);
+}
+
+const medalEmblem = (m) => (m.group === "multi" ? multiEmblem(m.level, m.name) : spreeEmblem(m.level, m.name));
+
+function renderAchievements(a) {
+  $("a-count").textContent = `${a.unlocked} of ${a.total} unlocked`;
+  const medalTile = (m, group, rule) => {
+    const locked = m.all === 0;
+    return `<div class="ach${locked ? " locked" : ""}" data-tip="${esc(`${m.name}<br>${rule}<br>Today: <b>${m.today}</b> · All time: <b>${m.all}</b>`)}">`
+      + medalEmblem({ ...m, group }) + `<div class="an">${esc(m.name.toUpperCase())}</div>`
+      + `<div class="ad">${locked ? esc(rule) : `<b>x${m.today}</b> today · ${m.all.toLocaleString()}`}</div></div>`;
+  };
+  $("a-multi").innerHTML = a.medals.multi.map((m) =>
+    medalTile(m, "multi", m.level === 10 ? "10 or more barks in a chain" : `${m.level} barks in a chain`)).join("");
+  $("a-spree").innerHTML = a.medals.spree.map((m) =>
+    medalTile(m, "spree", m.level === 40 ? "40 or more barks in a spree" : `${m.level} barks in a spree`)).join("");
+  const today = state.data.today_date;
+  const groups = { tier: "a-tier", quiet: "a-quiet", night: "a-night", record: "a-record", lifetime: "a-record" };
+  const html = { "a-tier": "", "a-quiet": "", "a-night": "", "a-record": "" };
+  for (const b of a.badges) {
+    const day = b.earned ? isoToDay(b.earned) : null;
+    const cls = "ach" + (b.earned ? "" : " locked") + (day === today ? " fresh" : "");
+    const tip = `${b.name}<br>${b.rule}` + (b.earned ? `<br>Earned ${fmtWhen(b.earned)}` : "<br>Not earned yet");
+    html[groups[b.group]] += `<div class="${cls}" data-tip="${esc(tip)}">${badgeEmblem(b)}<div class="an">${esc(b.name.toUpperCase())}</div>`
+      + `<div class="ad">${b.earned ? (day === today ? "<b>TODAY</b>" : shortDay(day)) : esc(b.rule)}</div></div>`;
+  }
+  for (const [id, h] of Object.entries(html)) $(id).innerHTML = h;
+  document.querySelectorAll("#achievements .ach").forEach((el) => addTip(el, () => el.dataset.tip));
+  queueUnlocks(a.badges.filter((b) => b.earned && isoToDay(b.earned) === today));
+}
+
+// ---------- "Achievement unlocked" popup: once per visitor per badge, on the day it was earned
+const unlockQueue = [];
+let unlockBusy = false;
+const seenKey = (b) => `bc-ach-${b.id}-${isoToDay(b.earned)}`;
+function seen(b) { try { return localStorage.getItem(seenKey(b)) === "1"; } catch (e) { return unlockQueue.some((x) => x.id === b.id); } }
+function markSeen(b) { try { localStorage.setItem(seenKey(b), "1"); } catch (e) { /* private browsing: popup may show again */ } }
+function queueUnlocks(list) {
+  for (const b of list) {
+    if (!b.preview && (seen(b) || unlockQueue.some((x) => x.id === b.id))) continue;
+    unlockQueue.push(b);
+  }
+  nextUnlock();
+}
+function nextUnlock() {
+  if (unlockBusy || !unlockQueue.length) return;
+  unlockBusy = true;
+  const b = unlockQueue.shift();
+  if (!b.preview) markSeen(b);
+  const el = $("unlock");
+  el.innerHTML = `<div class="ub">${badgeEmblem(b)}</div><div><div class="ut">ACHIEVEMENT UNLOCKED</div><div class="un">${esc(b.name.toUpperCase())}</div></div>`;
+  requestAnimationFrame(() => el.classList.add("show"));
+  setTimeout(() => {
+    el.classList.remove("show");
+    setTimeout(() => { unlockBusy = false; nextUnlock(); }, 600);
+  }, 6000);
+}
+
+// ---------- live medal feed under the barking banner
+const shownMedals = new Set();
+function renderMedalFeed(d) {
+  const el = $("medal-feed");
+  let list;
+  if (preview()) {
+    const t = now().toISOString();
+    list = [{ group: "multi", level: 3, name: "Triple Bark", id: "p1", at: t }, { group: "spree", level: 10, name: "Barking Frenzy", id: "p2", at: t },
+      { group: "multi", level: 6, name: "Barktrocity", id: "p3", at: t }, { group: "multi", level: 10, name: "Barkionaire", id: "p4", at: t }];
+  } else {
+    const a = d.history && d.history.achievements;
+    const latest = d.latest_bark ? new Date(d.latest_bark) : null;
+    list = !a || !latest ? [] : a.recent.filter((m) => (latest - new Date(m.at)) / 1000 <= 300);
+  }
+  list = list.slice(-6).reverse();
+  el.innerHTML = list.map((m) => {
+    const key = m.id + ":" + m.level;
+    const fresh = !shownMedals.has(key);
+    shownMedals.add(key);
+    return `<span class="mf${fresh ? " pop" : ""}">${medalEmblem(m)}${esc(m.name.toUpperCase())}</span>`;
+  }).join("");
 }
 
 // ---------- history section
@@ -1172,7 +1413,10 @@ async function load() {
     const fresh = !state.data || state.data.generated !== d.generated;
     state.data = d;
     state.failed = false;
-    if (fresh) { renderDays(); renderHeat(); renderHistory(); }
+    if (fresh) {
+      renderDays(); renderHeat(); renderHistory();
+      if (d.history && d.history.achievements) renderAchievements(d.history.achievements);
+    }
   } catch (e) {
     state.failed = true;   // keep showing the last good data; the age check flags it if it goes stale
   }
@@ -1185,7 +1429,14 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => { fitLogo(); if (state.data) { renderDays(); renderHistory(); } if (!$("barking").hidden) fitBanner(); if (!$("triple").hidden) fitTriple(); }, 150);
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
-window.addEventListener("hashchange", () => render());
+window.addEventListener("hashchange", () => { render(); unlockPreview(); });
+// barks.<your page>/#unlock shows the "Achievement unlocked" popup with a sample badge
+function unlockPreview() {
+  if (location.hash === "#unlock") {
+    queueUnlocks([{ id: "legendary", name: "Legendary", group: "tier", earned: new Date().toISOString(), preview: true }]);
+  }
+}
+unlockPreview();
 
 fitLogo();
 setTab("ok", "Bark Counter");
