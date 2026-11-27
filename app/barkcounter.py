@@ -1119,13 +1119,16 @@ def spell_records(store):
 
 
 # ---------------------------------------------------------------- achievements (public page)
-CHAIN_GAP = 4.0       # multi-bark medals: each bark within this many seconds of the one before
+CHAIN_GAP = 0.6       # multi-bark medals: each bark within this many seconds of the one before.
+                      # Tuned on his real barks (Nov 2026): his barks are about 0.4 s apart inside a volley,
+                      # so at 0.6 s each medal is roughly half as common as the one below it.
 SPREE_GAP = 60.0      # spree medals: a full minute of quiet ends the spree
 RECENT_MEDALS = 900   # medals from the last 15 minutes go to the page's live medal feed
 MULTI_NAMES = {2: "Double Bark", 3: "Triple Bark", 4: "Overbark", 5: "Barktacular", 6: "Barktrocity",
                7: "Barkimanjaro", 8: "Barktastrophe", 9: "Barkpocalypse", 10: "Barkionaire"}
-SPREE_NAMES = {5: "Barking Spree", 10: "Barking Frenzy", 15: "Running Riot", 20: "Rampage",
-               25: "Untouchable", 30: "Invincible", 35: "Inconceivable", 40: "Unfrigginbarkable"}
+# barks in a spree (no full minute of quiet); thresholds tuned on his real barks the same way
+SPREE_NAMES = {10: "Barking Spree", 25: "Barking Frenzy", 50: "Running Riot", 75: "Rampage",
+               100: "Untouchable", 150: "Invincible", 250: "Inconceivable", 400: "Unfrigginbarkable"}
 TIERS = [("normal", "Normal", 250), ("heroic", "Heroic", 500), ("legendary", "Legendary", 1000),
          ("mythic", "Mythic", 1500)]
 MILESTONES = [("m10k", "10K", 10000), ("m25k", "25K", 25000), ("m50k", "50K", 50000),
@@ -1169,9 +1172,9 @@ def achievements(store, listen, now, log_entries, streak_info):
                 lv = min(n, 10)
                 name = MULTI_NAMES[lv]
             else:
-                if n < 5:
+                if n < min(SPREE_NAMES):
                     continue
-                lv = min(n // 5 * 5, 40)
+                lv = max(k for k in SPREE_NAMES if k <= n)
                 name = SPREE_NAMES[lv]
             table[lv]["all"] += 1
             if day_of(run[-1]) == today:
@@ -1211,7 +1214,10 @@ def achievements(store, listen, now, log_entries, streak_info):
     earned["century"] = t
 
     earned["night_owl"] = next((t for t in times if 2 <= datetime.fromtimestamp(t, TZ).hour < 4), None)
-    earned["wake_me"] = next((t for t in times if datetime.fromtimestamp(t, TZ).hour < 5), None)
+    # up early: a bark between 4 and 5 AM after at least 3 hours of quiet (not a late-night bark)
+    earned["wake_me"] = next((t for i, t in enumerate(times)
+                              if datetime.fromtimestamp(t, TZ).hour == 4 and (i == 0 or t - times[i - 1] >= 3 * 3600)),
+                             None)
 
     # quiet badges only count time the mic was listening
     for d in _day_range(first_day, today) if first_day else []:
@@ -1220,16 +1226,20 @@ def achievements(store, listen, now, log_entries, streak_info):
         if "active_camo" not in earned and e <= now and _covered(spans, s, e) \
                 and bisect_left(times, e) == bisect_left(times, s):
             earned["active_camo"] = e
-    for d in finished:
+    # whole-day quiet badges only judge days the listening log covered from midnight,
+    # so a day the mic (or the log) wasn't running can't pass as a quiet day
+    tracked_from = listen.first()
+    judged = [d for d in finished if tracked_from is not None and _midnight(d) >= tracked_from]
+    for d in judged:
         s, e = _midnight(d), _midnight(_next_day(d))
         if store.counts.get(d, 0) == 0 and _covered(spans, s, e) \
                 and bisect_left(times, e) == bisect_left(times, s):
-            earned["perfection"] = e
+            earned["perfection"] = e - 1
             break
     skipped = set(streak_info.get("skipped_list", [])) if streak_info else set()
-    for d in finished[1:]:                       # the first day was only partly tracked
+    for d in judged:
         if d not in skipped and store.counts.get(d, 0) < QUIET_DAY_UNDER:
-            earned["monk_mode"] = _midnight(_next_day(d))
+            earned["monk_mode"] = _midnight(_next_day(d)) - 1
             break
     for k, (a, b) in enumerate(spans):
         if "cryo_sleep" in earned:
@@ -1276,7 +1286,7 @@ def achievements(store, listen, now, log_entries, streak_info):
             break
     hot = streak_info.get("busy_7_day") if streak_info else None
     if hot:
-        earned["hot_streak"] = _midnight(_next_day(hot))
+        earned["hot_streak"] = _midnight(_next_day(hot)) - 1
 
     others = [k for k, *_ in BADGES if k != "vidmaster"]
     if all(earned.get(k) for k in others):
@@ -1303,7 +1313,7 @@ BADGES = [
     ("monk_mode", "Monk Mode", "quiet", "A full day under 50 barks"),
     ("perfection", "Perfection", "quiet", "A full day with zero barks, mic listening the whole time"),
     ("night_owl", "Night Owl", "night", "A bark between 2 and 4 AM"),
-    ("wake_me", "Wake Me When You Need Me", "night", "First bark of the day before 5 AM"),
+    ("wake_me", "Wake Me When You Need Me", "night", "Up early: a bark between 4 and 5 AM after 3 hours of quiet"),
     ("active_camo", "Active Camo", "night", "No barks from midnight to 6 AM, mic listening"),
     ("century", "Century", "record", "100 barks in one hour"),
     ("extermination", "Extermination", "record", "At least one bark in all 24 hours of a day"),

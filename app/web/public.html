@@ -485,7 +485,7 @@
     </div>
     <div class="ach-sub">MEDALS</div>
     <div class="rec-note" style="margin-top:0">Counted every time. Today · all time. Each chain or spree counts once, at the highest medal it reached.</div>
-    <div class="ach-group">MULTI-BARK · barks within 4 seconds of each other</div>
+    <div class="ach-group">MULTI-BARK · rapid barks, each within 0.6 seconds of the last</div>
     <div class="ach-grid" id="a-multi"></div>
     <div class="ach-group">SPREES · barks with no full minute of quiet</div>
     <div class="ach-grid" id="a-spree"></div>
@@ -1041,14 +1041,15 @@ function multiEmblem(lv, label) {
   return svgWrap(g, label);
 }
 
+const SPREE_LEVELS = [10, 25, 50, 75, 100, 150, 250, 400];
 function spreeEmblem(lv, label) {
-  const tier = lv / 5, top = tier === 8, ring = 2 * Math.PI * 38;
+  const tier = SPREE_LEVELS.indexOf(lv) + 1, top = tier === 8, ring = 2 * Math.PI * 38;
   const color = top ? "#ff2a1a" : tier >= 5 ? "#ff5a1a" : "#ff7a1a";
   let g = `<circle cx="50" cy="50" r="38" fill="#1c1c1c" stroke="#333" stroke-width="7"/>`;
   g += `<circle cx="50" cy="50" r="38" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="${(ring * tier / 8).toFixed(1)} ${ring.toFixed(1)}" transform="rotate(-90 50 50)"/>`;
   g += `<circle cx="50" cy="40" r="${12 + tier}" fill="${color}"/><circle cx="50" cy="40" r="${4 + tier / 2}" fill="#fff"/>`;
   if (top) g += `<g class="flick"><line x1="70" y1="40" x2="106" y2="40" stroke="#ff2a1a" stroke-width="3"/><line x1="-6" y1="40" x2="30" y2="40" stroke="#ff2a1a" stroke-width="3"/></g>`;
-  g += `<text x="50" y="82" text-anchor="middle" font-family="VT323, monospace" font-size="24" fill="${color}">${lv}</text>`;
+  g += `<text x="50" y="82" text-anchor="middle" font-family="VT323, monospace" font-size="${lv >= 100 ? 19 : 24}" fill="${color}">${lv}</text>`;
   return svgWrap(g, label);
 }
 
@@ -1084,7 +1085,7 @@ const glyph = {
   monk_mode: `<text x="8" y="30" font-family="VT323, monospace" font-size="22" fill="#6da7ec">&lt;50</text>`,
   perfection: `<text x="10" y="32" font-family="VT323, monospace" font-size="28" fill="#6da7ec">0</text>`,
   night_owl: `<text x="8" y="92" font-family="VT323, monospace" font-size="18" fill="#d9cfff">2-4AM</text>`,
-  wake_me: `<text x="8" y="92" font-family="VT323, monospace" font-size="18" fill="#d9cfff">&lt;5AM</text>`,
+  wake_me: `<text x="8" y="92" font-family="VT323, monospace" font-size="18" fill="#d9cfff">4-5AM</text>`,
   century: `<text x="8" y="28" font-family="VT323, monospace" font-size="22" fill="#fab219">100</text>`,
   extermination: `<text x="8" y="28" font-family="VT323, monospace" font-size="22" fill="#fab219">24H</text>`,
   headshot: `<g stroke="#ff2a1a" stroke-width="2" fill="none"><circle cx="22" cy="20" r="11"/><line x1="22" y1="4" x2="22" y2="36"/><line x1="6" y1="20" x2="38" y2="20"/></g>`,
@@ -1127,9 +1128,9 @@ function renderAchievements(a) {
       + `<div class="ad">${locked ? esc(rule) : `<b>x${m.today}</b> today · ${m.all.toLocaleString()}`}</div></div>`;
   };
   $("a-multi").innerHTML = a.medals.multi.map((m) =>
-    medalTile(m, "multi", m.level === 10 ? "10 or more barks in a chain" : `${m.level} barks in a chain`)).join("");
+    medalTile(m, "multi", m.level === 10 ? "10 or more rapid barks in a row" : `${m.level} rapid barks in a row`)).join("");
   $("a-spree").innerHTML = a.medals.spree.map((m) =>
-    medalTile(m, "spree", m.level === 40 ? "40 or more barks in a spree" : `${m.level} barks in a spree`)).join("");
+    medalTile(m, "spree", `${m.level}+ barks in a spree`)).join("");
   const today = state.data.today_date;
   const groups = { tier: "a-tier", quiet: "a-quiet", night: "a-night", record: "a-record", lifetime: "a-record" };
   const html = { "a-tier": "", "a-quiet": "", "a-night": "", "a-record": "" };
@@ -1179,7 +1180,7 @@ function renderMedalFeed(d) {
   let list;
   if (preview()) {
     const t = now().toISOString();
-    list = [{ group: "multi", level: 3, name: "Triple Bark", id: "p1", at: t }, { group: "spree", level: 10, name: "Barking Frenzy", id: "p2", at: t },
+    list = [{ group: "multi", level: 3, name: "Triple Bark", id: "p1", at: t }, { group: "spree", level: 25, name: "Barking Frenzy", id: "p2", at: t },
       { group: "multi", level: 6, name: "Barktrocity", id: "p3", at: t }, { group: "multi", level: 10, name: "Barkionaire", id: "p4", at: t }];
   } else {
     const a = d.history && d.history.achievements;
