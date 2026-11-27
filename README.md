@@ -18,6 +18,7 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
 - **Internal page** (`app/web/index.html`), served by the container on port 8080. It has today's count, past days, an hour-by-day heatmap, labels, audio clips, CSV downloads and a settings panel. It has no login, so keep it on your own network, behind a reverse proxy.
 - **Public page** (`app/web/public.html`). A read-only copy that the server uploads to a Cloudflare R2 bucket together with a small `data.json`. Nothing at home is reachable from outside. It shows:
   - today's count, the HI-SCORES board (most in a minute, hour and day, and the longest quiet stretch) and the last 30 days
+  - an Achievements section: Halo-style medals for bark chains and sprees (counted today and all time) and one-time badges (difficulty tiers, quiet, night, records and lifetime), with an "Achievement unlocked" popup and a live medal feed under the barking banner
   - a History section with a log of every record that fell, monthly totals, a calendar of every day, his usual day by hour, streaks and spell records
 
 ## Files
@@ -51,6 +52,18 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
    ```
    python app/send_wav.py some_barks.wav --host <server-ip>
    ```
+
+## Previews
+
+Add one of these to the end of the public page's address to see a feature without waiting for real barks. Only your screen is affected.
+
+| Ending | Shows |
+| --- | --- |
+| `#barking` | The barking banner and medal feed, with made-up numbers |
+| `#triple` | The triple-record animation |
+| `#triple-barking` | The triple-record animation with the barking banner |
+| `#triple-banner` | The banner that follows the triple-record animation |
+| `#unlock` | The "Achievement unlocked" popup |
 
 ## Tuning
 
