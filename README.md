@@ -29,6 +29,8 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
 | `app/web/index.html` | Internal page |
 | `app/web/public.html` | Public page |
 | `app/send_wav.py` | Test tool: streams WAV files to the server as if they came from the mic |
+| `firmware/barkcounter_s3/barkcounter_s3.ino` | Mic firmware for the XIAO ESP32-S3 (wiring is in the comment at the top) |
+| `firmware/barkcounter_s3/secrets.h.example` | Template for the firmware's Wi-Fi and update passwords |
 | `Dockerfile`, `compose.yaml` | Container setup |
 
 ## Setup
@@ -48,7 +50,8 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
    docker compose up -d --build
    docker logs -f barkcounter
    ```
-5. **Test without the mic.**
+5. **Flash the mic.** Copy `firmware/barkcounter_s3/secrets.h.example` to `secrets.h` in the same folder and fill it in. Set `SERVER_IP` near the top of `barkcounter_s3.ino` to your server's address. In Arduino IDE (esp32 core 3.x), pick the board "ESP32S3 Dev Module" and upload over USB. After that, updates can go over Wi-Fi: Tools > Port > "barkcounter-mic".
+6. **Test without the mic.**
    ```
    python app/send_wav.py some_barks.wav --host <server-ip>
    ```
