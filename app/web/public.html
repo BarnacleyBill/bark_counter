@@ -590,7 +590,8 @@ function hourLabel(h) {
 function niceMax(v) {
   if (v <= 4) return 4;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  // finer steps, so a top value just past a step doesn't leave half the chart empty (2537 -> 3000, not 5000)
+  for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p;
   return 10 * p;
 }
 function fmtDur(sec) {
