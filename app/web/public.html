@@ -56,7 +56,8 @@
   .tagline { font-family: "VT323", ui-monospace, monospace; font-size: 22px; letter-spacing: 3px; line-height: 1.1;
              text-align: center; color: var(--text-muted); }
   .tagline.insert { color: var(--critical); }
-  #updated { display: block; text-align: right; font-size: 13px; margin: 6px 2px 0; }
+  .subhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 6px 2px 0; font-size: 13px; }
+  .subhead a { color: var(--warning); }
   h2 { font-size: 14px; font-weight: 600; margin: 0; color: var(--text-primary); }
   .muted { color: var(--text-muted); }
   .card {
@@ -89,7 +90,7 @@
   #tooltip {
     position: fixed; pointer-events: none; z-index: 10; display: none;
     background: #0b0b0b; color: var(--text-primary); border: 1px solid var(--border);
-    border-radius: 6px; padding: 6px 8px; font-size: 12px; white-space: nowrap;
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; max-width: min(280px, 90vw);
   }
   #tooltip b { font-weight: 600; }
 
@@ -221,6 +222,12 @@
   .ach-sub { font-size: 22px; color: var(--warning); letter-spacing: 2px; margin: 14px 0 2px; }
   .ach-group { font-size: 17px; color: var(--text-muted); letter-spacing: 1px; margin: 10px 0 6px; }
   .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  /* wide screens: the three small badge groups share one row */
+  @media (min-width: 900px) {
+    .ach-row { display: grid; grid-template-columns: 4fr 3fr 3fr; gap: 16px; }
+    .ach-row .ach-grid { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  }
+  .sect-rule { border-top: 3px double var(--warning); margin: 26px 0 16px; }
   .ach { border: 1px solid var(--border); border-radius: 8px; padding: 8px 6px 6px; text-align: center; min-width: 0; cursor: default; }
   .ach svg { width: 60px; height: 60px; display: block; margin: 0 auto 4px; overflow: visible; }
   .ach .an { font-size: 16px; color: var(--text-primary); line-height: 1.05; overflow-wrap: anywhere; }
@@ -275,6 +282,11 @@
   .mtable td.num, .mtable th.num { text-align: right; }
   .mtable .so-far { color: var(--text-muted); font-size: 12px; }
   .cal-wrap { overflow-x: auto; padding-bottom: 4px; }
+  /* monthly totals and the calendar sit side by side until the calendar grows too wide, then stack */
+  .pair { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+  .pair > .card { margin-bottom: 0; min-width: 0; }
+  .pair > .months { flex: 1 1 380px; }
+  .pair > .calcard { flex: 1 1 auto; }
   .cal { display: grid; gap: 3px; width: max-content; }
   .cal .cm { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
   .cal .cw { font-size: 11px; color: var(--text-muted); padding-right: 6px; line-height: 16px; }
@@ -341,7 +353,7 @@
       <div class="tagline">LIVE FROM THE LAUNDRY ROOM</div>
       <div class="tagline insert blink">INSERT BARK TO CONTINUE</div>
     </div>
-    <span class="muted" id="updated">Loading...</span>
+    <div class="subhead"><a href="how-it-works">How it works</a><span class="muted" id="updated">Loading...</span></div>
   </header>
 
   <section class="card banner" id="banner" hidden></section>
@@ -479,28 +491,6 @@
     <div class="rec-note" id="r-note"></div>
   </section>
 
-  <section class="card arcade" id="achievements">
-    <div class="arc-head">
-      <span class="arc-title">ACHIEVEMENTS</span>
-      <span class="arc-sub" id="a-count"></span>
-    </div>
-    <div class="ach-sub">MEDALS</div>
-    <div class="rec-note" style="margin-top:0">Counted every time. Today · all time. Each chain or spree counts once, at the highest medal it reached.</div>
-    <div class="ach-group">MULTI-BARK · rapid barks, each within 0.6 seconds of the last</div>
-    <div class="ach-grid" id="a-multi"></div>
-    <div class="ach-group">SPREES · barks with no full minute of quiet</div>
-    <div class="ach-grid" id="a-spree"></div>
-    <div class="ach-sub">BADGES</div>
-    <div class="ach-group">DIFFICULTY</div>
-    <div class="ach-grid" id="a-tier"></div>
-    <div class="ach-group">QUIET</div>
-    <div class="ach-grid" id="a-quiet"></div>
-    <div class="ach-group">NIGHT</div>
-    <div class="ach-grid" id="a-night"></div>
-    <div class="ach-group">RECORDS AND LIFETIME</div>
-    <div class="ach-grid" id="a-record"></div>
-  </section>
-
   <section class="card">
     <div class="card-head"><h2>Last 30 days</h2></div>
     <div class="chart" id="c-days"></div>
@@ -524,16 +514,18 @@
     <div class="rec-note">Rebuilt from every stored bark using the current labels, so older entries can differ slightly from what the board showed at the time.</div>
   </section>
 
-  <section class="card">
-    <div class="card-head"><h2>Monthly totals</h2></div>
-    <table class="mtable" id="h-months"></table>
-  </section>
+  <div class="pair">
+    <section class="card months">
+      <div class="card-head"><h2>Monthly totals</h2></div>
+      <table class="mtable" id="h-months"></table>
+    </section>
 
-  <section class="card">
-    <div class="card-head"><h2>Every day so far</h2></div>
-    <div class="cal-wrap"><div class="cal" id="h-cal"></div></div>
-    <div class="legend" id="h-cal-legend"></div>
-  </section>
+    <section class="card calcard">
+      <div class="card-head"><h2>Every day so far</h2></div>
+      <div class="cal-wrap"><div class="cal" id="h-cal"></div></div>
+      <div class="legend" id="h-cal-legend"></div>
+    </section>
+  </div>
 
   <section class="card">
     <div class="card-head"><h2>His usual day</h2></div>
@@ -548,6 +540,29 @@
     </div>
     <div class="streaks" id="h-streaks"></div>
     <div class="rec-note" id="h-streak-note"></div>
+  </section>
+
+  <div class="sect-rule"></div>
+
+  <section class="card arcade" id="achievements">
+    <div class="arc-head">
+      <span class="arc-title">ACHIEVEMENTS</span>
+      <span class="arc-sub" id="a-count"></span>
+    </div>
+    <div class="ach-sub">MEDALS</div>
+    <div class="rec-note" style="margin-top:0">Counted every time. Today · all time. Each chain or spree counts once, at the highest medal it reached.</div>
+    <div class="ach-group">MULTI-BARK · rapid barks, each within 0.6 seconds of the last</div>
+    <div class="ach-grid" id="a-multi"></div>
+    <div class="ach-group">SPREES · barks with no full minute of quiet</div>
+    <div class="ach-grid" id="a-spree"></div>
+    <div class="ach-sub">BADGES</div>
+    <div class="ach-row">
+      <div style="--n:4"><div class="ach-group">DIFFICULTY</div><div class="ach-grid" id="a-tier"></div></div>
+      <div style="--n:3"><div class="ach-group">QUIET</div><div class="ach-grid" id="a-quiet"></div></div>
+      <div style="--n:3"><div class="ach-group">NIGHT</div><div class="ach-grid" id="a-night"></div></div>
+    </div>
+    <div class="ach-group">RECORDS AND LIFETIME</div>
+    <div class="ach-grid" id="a-record"></div>
   </section>
 
   <footer><span id="foot">Read-only view. Updates about once a minute.</span> <a href="how-it-works">How it works</a></footer>
@@ -590,7 +605,8 @@ function hourLabel(h) {
 function niceMax(v) {
   if (v <= 4) return 4;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  // finer steps, so a top value just past a step doesn't leave half the chart empty (2537 -> 3000, not 5000)
+  for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p;
   return 10 * p;
 }
 function fmtDur(sec) {
@@ -1140,7 +1156,7 @@ function renderAchievements(a) {
     const cls = "ach" + (b.earned ? "" : " locked") + (day === today ? " fresh" : "");
     const tip = `${b.name}<br>${b.rule}` + (b.earned ? `<br>Earned ${fmtWhen(b.earned)}` : "<br>Not earned yet");
     html[groups[b.group]] += `<div class="${cls}" data-tip="${esc(tip)}">${badgeEmblem(b)}<div class="an">${esc(b.name.toUpperCase())}</div>`
-      + `<div class="ad">${b.earned ? (day === today ? "<b>TODAY</b>" : shortDay(day)) : esc(b.rule)}</div></div>`;
+      + `<div class="ad">${b.earned ? (day === today ? "<b>TODAY</b>" : shortDay(day)) : "Locked"}</div></div>`;
   }
   for (const [id, h] of Object.entries(html)) $(id).innerHTML = h;
   document.querySelectorAll("#achievements .ach").forEach((el) => addTip(el, () => el.dataset.tip));
