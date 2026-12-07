@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>How the Bark Counter Works</title>
+<link rel="icon" href="data:,">
+<style>
+  /* Font is embedded so the page loads nothing from anywhere else. VT323: SIL Open Font License 1.1. */
+  @font-face { font-family: "VT323"; src: url(data:font/woff2;base64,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) format("woff2"); font-display: swap; }
+  :root {
+    color-scheme: dark;
+    --page: #121211;
+    --surface-1: #1a1a19;
+    --surface-2: #262624;
+    --border: #2e2e2b;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #8f8e86;
+    --series-1: #3987e5;
+    --good: #0ca30c;
+    --warning: #fab219;
+    --critical: #d03b3b;
+    --arcade: "VT323", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 40px; }
+  a { color: var(--warning); }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  b { font-weight: 600; color: var(--text-primary); }
+
+  /* header: same arcade marquee as the counter page */
+  .back { display: inline-block; font-family: var(--arcade); font-size: 20px; letter-spacing: 2px;
+          text-decoration: none; margin-bottom: 10px; }
+  .back:hover { text-decoration: underline; }
+  .marquee { border: 3px double var(--warning); border-radius: 6px; background: #0b0b0a; padding: 10px 12px 12px; margin-bottom: 18px; }
+  .marquee svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+  .logo-title { font-family: var(--arcade); font-size: 58px; letter-spacing: 3px; fill: var(--warning); }
+  .tagline { font-family: var(--arcade); font-size: 22px; letter-spacing: 3px; line-height: 1.1;
+             text-align: center; color: var(--text-muted); }
+  .tagline.insert { color: var(--critical); }
+  .blink { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* cards */
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  .arcade { background: #0b0b0a; }
+  .step { font-family: var(--arcade); font-size: 20px; letter-spacing: 3px; color: var(--text-muted); line-height: 1; }
+  .title { font-family: var(--arcade); font-size: 34px; letter-spacing: 2px; color: var(--warning); line-height: 1; margin: 2px 0 12px; }
+  .lead { font-size: 17px; color: var(--text-primary); }
+  .muted { color: var(--text-muted); }
+  .note { font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+
+  /* stat chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip { font-family: var(--arcade); font-size: 19px; letter-spacing: 1px; line-height: 1.1;
+          border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; background: var(--surface-2); color: var(--text-secondary); }
+  .chip b { color: var(--warning); font-weight: 400; }
+
+  /* the six-stop overview */
+  .flow { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; }
+  .flow li { position: relative; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 10px 12px; }
+  .flow li + li::before { content: ""; position: absolute; left: -17px; top: 50%; margin-top: -6px;
+                          border: 6px solid transparent; border-left: 9px solid var(--warning); }
+  .flow .n { font-family: var(--arcade); font-size: 30px; color: var(--warning); line-height: 1; }
+  .flow .t { font-weight: 600; font-size: 14px; margin: 2px 0 3px; }
+  .flow .d { font-size: 12px; color: var(--text-muted); line-height: 1.35; }
+
+  /* drawings */
+  figure { margin: 16px auto 0; max-width: 540px; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+  .svg-label { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--text-muted); }
+  .svg-arcade { font-family: var(--arcade); letter-spacing: 1px; }
+
+  /* lists */
+  ul.plain { margin: 6px 0 0; padding-left: 18px; }
+  ul.plain li { margin-bottom: 6px; }
+  dl.terms { margin: 0; display: grid; grid-template-columns: 170px 1fr; gap: 0; }
+  dl.terms dt, dl.terms dd { padding: 10px 0; border-top: 1px solid var(--border); margin: 0; }
+  dl.terms dt { font-family: var(--arcade); font-size: 21px; letter-spacing: 1px; color: var(--warning); line-height: 1.15; padding-right: 12px; }
+  dl.terms dd { color: var(--text-secondary); }
+  .qa h3 { font-size: 15px; font-weight: 600; margin: 14px 0 4px; }
+  .qa h3:first-child { margin-top: 0; }
+  .qa p { color: var(--text-secondary); }
+
+  footer { color: var(--text-muted); font-size: 12px; text-align: center; margin-top: 8px; }
+
+  @media (max-width: 760px) {
+    .flow { grid-template-columns: 1fr; gap: 16px; }
+    .flow li { display: grid; grid-template-columns: 36px 1fr; column-gap: 8px; align-items: start; padding: 10px 12px; }
+    .flow .n { grid-row: span 2; }
+    .flow li + li::before { left: 22px; top: -14px; margin: 0; border: 6px solid transparent; border-top: 8px solid var(--warning); }
+    dl.terms { grid-template-columns: 1fr; }
+    dl.terms dd { border-top: 0; padding-top: 0; }
+    .title { font-size: 30px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">&larr; BACK TO THE COUNTER</a>
+
+  <header class="marquee">
+    <svg viewBox="0 0 520 106" role="img" aria-label="How it works">
+      <defs><clipPath id="tile"><rect x="6" y="14" width="72" height="72" rx="13.5"/></clipPath></defs>
+      <g clip-path="url(#tile)">
+        <rect x="6" y="14" width="72" height="72" fill="#1c1c1c"/>
+        <svg x="10.5" y="20.75" width="65.25" height="65.25" viewBox="290 80 300 300">
+          <path fill="#fab219" d="M290 380 C300 300 310 240 340 200 L330 100 L380 160 L405 92 L432 158 C455 160 470 168 485 178 L562 196 Q574 203 566 214 L486 228 L548 262 Q552 275 538 277 L472 268 C455 300 440 340 430 380 Z"/>
+          <path fill="#1c1c1c" d="M486 228 L566 214 L548 262 Z"/>
+          <circle fill="#d03b3b" cx="455" cy="188" r="17"/>
+        </svg>
+      </g>
+      <line x1="46.4" y1="44.2" x2="516" y2="94" stroke="#d03b3b" stroke-width="3"/>
+      <line x1="46.4" y1="44.2" x2="516" y2="101" stroke="#d03b3b" stroke-width="3"/>
+      <text class="logo-title" x="306" y="45" text-anchor="middle">HOW IT WORKS</text>
+    </svg>
+    <div class="tagline">A PLAIN-ENGLISH TOUR</div>
+    <div class="tagline insert blink">PRESS START</div>
+  </header>
+
+  <!-- overview -->
+  <section class="card">
+    <div class="step">THE SHORT VERSION</div>
+    <div class="title">LISTEN. RECOGNIZE. COUNT.</div>
+    <p class="lead">A small microphone listens all day. A computer at home decides which sounds are barks and counts them. This page shows the totals.</p>
+    <p class="muted">Everything here was built from parts you can buy online and free software. Here is the trip a bark takes, start to finish.</p>
+    <ol class="flow">
+      <li><span class="n">1</span><div class="t">Listen</div><div class="d">A tiny microphone hears the room.</div></li>
+      <li><span class="n">2</span><div class="t">Send</div><div class="d">A stamp-sized computer passes the sound along over Wi-Fi.</div></li>
+      <li><span class="n">3</span><div class="t">Recognize</div><div class="d">A sound-recognition model asks: is this barking?</div></li>
+      <li><span class="n">4</span><div class="t">Count</div><div class="d">A second check counts each separate bark.</div></li>
+      <li><span class="n">5</span><div class="t">Check</div><div class="d">A human listens and corrects mistakes.</div></li>
+      <li><span class="n">6</span><div class="t">Publish</div><div class="d">The numbers are sent to this website.</div></li>
+    </ol>
+  </section>
+
+  <!-- 1 and 2: the hardware -->
+  <section class="card arcade">
+    <div class="step">STEPS 1 AND 2</div>
+    <div class="title">THE EAR</div>
+    <p>The listening part is two small parts wired together.</p>
+    <p><b>The microphone</b> is an INMP441, a digital microphone about the size of a fingernail. "Digital" means it turns sound into numbers right on the chip, so the signal can't pick up hiss or hum on its way down the wires. It measures the sound 16,000 times every second.</p>
+    <p><b>The computer</b> is an ESP32-S3, a tiny board about the size of a postage stamp with Wi-Fi built in. It does not try to figure anything out. Its only job is to collect the numbers from the microphone and stream them, nonstop, to a more powerful computer at home. That keeps the small board simple and lets the hard work happen somewhere with real processing power. When its software needs an update, that also happens over Wi-Fi, so nobody has to unplug it.</p>
+    <figure>
+      <svg viewBox="0 0 460 140" role="img" aria-label="Microphone wired to a small computer, which sends sound over Wi-Fi to a computer at home">
+        <rect x="4" y="38" width="76" height="56" rx="6" fill="#262624" stroke="#2e2e2b"/>
+        <circle cx="42" cy="66" r="15" fill="#0b0b0a" stroke="#8f8e86"/>
+        <circle cx="42" cy="66" r="5" fill="#8f8e86"/>
+        <text class="svg-label" x="42" y="122" text-anchor="middle">Microphone</text>
+        <g stroke-width="2.5" fill="none">
+          <path d="M80 52 L118 52" stroke="#d03b3b"/>
+          <path d="M80 59 L118 59" stroke="#8f8e86"/>
+          <path d="M80 66 L118 66" stroke="#fab219"/>
+          <path d="M80 73 L118 73" stroke="#3987e5"/>
+          <path d="M80 80 L118 80" stroke="#0ca30c"/>
+        </g>
+        <rect x="118" y="34" width="84" height="64" rx="6" fill="#262624" stroke="#2e2e2b"/>
+        <rect x="140" y="48" width="40" height="36" rx="3" fill="#0b0b0a" stroke="#8f8e86"/>
+        <text class="svg-arcade" x="160" y="72" text-anchor="middle" font-size="17" fill="#c3c2b7">S3</text>
+        <text class="svg-label" x="160" y="122" text-anchor="middle">ESP32-S3</text>
+        <g fill="none" stroke="#fab219" stroke-width="3" stroke-linecap="round">
+          <path d="M222 54 A20 20 0 0 1 222 78"/>
+          <path d="M233 46 A32 32 0 0 1 233 86"/>
+          <path d="M244 38 A44 44 0 0 1 244 94"/>
+        </g>
+        <text class="svg-label" x="240" y="122" text-anchor="middle">Wi-Fi</text>
+        <path d="M268 66 L330 66" stroke="#8f8e86" stroke-width="2" stroke-dasharray="5 5"/>
+        <path d="M330 59 L342 66 L330 73 Z" fill="#8f8e86"/>
+        <rect x="350" y="36" width="104" height="60" rx="6" fill="#262624" stroke="#2e2e2b"/>
+        <rect x="361" y="47" width="82" height="38" rx="3" fill="#0b0b0a"/>
+        <text class="svg-arcade" x="402" y="72" text-anchor="middle" font-size="20" fill="#fab219">BARK?</text>
+        <text class="svg-label" x="402" y="122" text-anchor="middle">Home computer</text>
+      </svg>
+    </figure>
+    <div class="chips">
+      <span class="chip"><b>16,000</b> SOUND SAMPLES A SECOND</span>
+      <span class="chip"><b>24/7</b> STREAMING</span>
+      <span class="chip"><b>0</b> DECISIONS MADE ON THE BOARD</span>
+    </div>
+  </section>
+
+  <!-- 3: recognizing -->
+  <section class="card">
+    <div class="step">STEP 3</div>
+    <div class="title">IS THAT A BARK?</div>
+    <p>The computer at home runs <b>YAMNet</b>, a free sound-recognition model published by Google. It learned from about two million short video clips that people had labeled by hand, and it can tell apart 521 kinds of sound: speech, music, doorbells, vacuum cleaners, rain, and several kinds of dog sounds. Think of a song-identifying app, but for everyday sounds instead of songs.</p>
+    <p>Every half second, YAMNet listens to the most recent second of sound and gives every kind of sound a score from 0 to 1, meaning "how much does this sound like that?" The counter only cares about the barking scores, plus howling, which is counted separately.</p>
+    <ul class="plain">
+      <li>If the barking score climbs high enough, that stretch of sound becomes a <b>bark event</b>.</li>
+      <li>If it gets close but not quite there, it is saved as a <b>near miss</b> so a person can check it later.</li>
+      <li>Anything lower is ignored.</li>
+    </ul>
+  </section>
+
+  <!-- 4: counting -->
+  <section class="card arcade">
+    <div class="step">STEP 4</div>
+    <div class="title">HOW MANY?</div>
+    <p>YAMNet is good at saying "there is barking going on right now," but it can't tell you whether that was two barks or twenty. So a second, simpler check does the counting.</p>
+    <p>It watches for <b>sudden jumps in loudness</b>. Each sharp jump is one bark. It only listens in the pitch range where barks live (roughly 400 to 3,000 vibrations a second), so a deep, steady rumble from something like an appliance can't drown the barks out. Much quieter blips, like an echo, are skipped, and faint barks at the very start or end of a burst still get counted as part of it.</p>
+    <p>These rules were tuned by counting real recordings by ear and adjusting until the counter agreed.</p>
+    <figure>
+      <svg viewBox="0 0 460 240" role="img" aria-label="Example: four sharp loudness jumps during a stretch where the barking score is high are counted as four barks; a small echo is skipped">
+        <rect x="134" y="4" width="152" height="210" rx="6" fill="#fab219" fill-opacity=".07" stroke="#fab219" stroke-opacity=".5" stroke-dasharray="4 4"/>
+        <text class="svg-label" x="42" y="44" text-anchor="end">Loud</text>
+        <text class="svg-label" x="42" y="112" text-anchor="end">Quiet</text>
+        <text class="svg-label" x="42" y="150" text-anchor="end">Score</text>
+        <line x1="48" y1="116" x2="452" y2="116" stroke="#2e2e2b"/>
+        <line x1="48" y1="206" x2="452" y2="206" stroke="#2e2e2b"/>
+        <polyline points="48,110.7 50,111.4 52,109.5 54,111.7 56,109.9 58,110.6 60,111.8 62,110.0 64,111.9 66,110.3 68,111.7 70,111.6 72,110.3 74,108.8 76,111.5 78,111.1 80,109.6 82,108.3 84,109.7 86,110.5 88,108.2 90,111.8 92,108.7 94,110.9 96,111.4 98,111.5 100,110.8 102,108.8 104,111.3 106,109.7 108,109.5 110,110.5 112,109.9 114,111.8 116,111.8 118,111.2 120,109.3 122,110.3 124,110.8 126,109.7 128,110.2 130,110.8 132,108.9 134,109.3 136,111.0 138,109.8 140,110.0 142,108.6 144,109.2 146,110.9 148,82.2 150,33.5 152,47.9 154,59.0 156,71.4 158,78.0 160,86.2 162,88.8 164,92.6 166,96.6 168,98.0 170,102.3 172,102.5 174,104.3 176,105.4 178,106.7 180,105.9 182,106.1 184,84.2 186,31.4 188,49.3 190,59.3 192,69.4 194,76.1 196,83.1 198,90.3 200,94.0 202,96.2 204,101.4 206,101.7 208,104.6 210,106.1 212,107.4 214,105.5 216,108.7 218,108.8 220,84.5 222,30.6 224,49.2 226,60.2 228,69.8 230,76.5 232,83.1 234,88.1 236,94.5 238,97.2 240,100.0 242,100.1 244,101.5 246,106.0 248,107.0 250,107.6 252,108.3 254,107.9 256,83.7 258,33.0 260,49.5 262,60.4 264,70.5 266,77.7 268,82.6 270,88.7 272,93.5 274,96.4 276,98.8 278,103.3 280,101.7 282,103.5 284,104.2 286,105.4 288,107.7 290,108.2 292,109.8 294,108.1 296,110.6 298,110.8 300,110.5 302,110.8 304,93.5 306,98.4 308,101.6 310,103.3 312,105.3 314,105.7 316,108.1 318,105.6 320,107.3 322,109.6 324,109.6 326,109.5 328,109.7 330,110.9 332,108.2 334,107.7 336,109.9 338,109.9 340,111.5 342,111.5 344,110.5 346,110.9 348,108.7 350,111.3 352,111.9 354,108.3 356,109.9 358,111.4 360,109.9 362,111.9 364,109.9 366,108.2 368,108.6 370,109.3 372,111.0 374,110.6 376,111.3 378,109.0 380,109.9 382,109.0 384,110.7 386,111.1 388,108.8 390,108.2 392,108.7 394,108.9 396,108.8 398,109.1 400,111.1 402,110.0 404,110.6 406,111.9 408,111.9 410,110.9 412,111.0 414,109.3 416,108.3 418,110.3 420,108.3 422,108.1 424,108.3 426,110.6 428,111.1 430,111.1 432,111.2 434,111.2 436,109.6 438,108.5 440,108.7 442,110.1 444,109.5 446,108.9 448,111.7 450,109.4 452,108.5" fill="none" stroke="#f0efec" stroke-width="1.6" stroke-linejoin="round"/>
+        <rect x="54" y="197.3" width="12" height="8.7" rx="2" fill="#3987e5"/><rect x="72" y="197.6" width="12" height="8.4" rx="2" fill="#3987e5"/><rect x="90" y="199.9" width="12" height="6.1" rx="2" fill="#3987e5"/><rect x="108" y="202.5" width="12" height="3.5" rx="2" fill="#3987e5"/><rect x="126" y="186.2" width="12" height="19.8" rx="2" fill="#3987e5"/><rect x="144" y="157.4" width="12" height="48.6" rx="2" fill="#fab219"/><rect x="162" y="147.5" width="12" height="58.5" rx="2" fill="#fab219"/><rect x="180" y="143.9" width="12" height="62.1" rx="2" fill="#fab219"/><rect x="198" y="156.1" width="12" height="49.9" rx="2" fill="#fab219"/><rect x="216" y="155.9" width="12" height="50.1" rx="2" fill="#fab219"/><rect x="234" y="144.4" width="12" height="61.6" rx="2" fill="#fab219"/><rect x="252" y="149.1" width="12" height="56.9" rx="2" fill="#fab219"/><rect x="270" y="160.8" width="12" height="45.2" rx="2" fill="#fab219"/><rect x="288" y="186.2" width="12" height="19.8" rx="2" fill="#3987e5"/><rect x="306" y="202.7" width="12" height="3.3" rx="2" fill="#3987e5"/><rect x="324" y="196.3" width="12" height="9.7" rx="2" fill="#3987e5"/><rect x="342" y="197.1" width="12" height="8.9" rx="2" fill="#3987e5"/><rect x="360" y="202.8" width="12" height="3.2" rx="2" fill="#3987e5"/><rect x="378" y="196.9" width="12" height="9.1" rx="2" fill="#3987e5"/><rect x="396" y="195.6" width="12" height="10.4" rx="2" fill="#3987e5"/><rect x="414" y="198.4" width="12" height="7.6" rx="2" fill="#3987e5"/><rect x="432" y="201.0" width="12" height="5.0" rx="2" fill="#3987e5"/>
+        <line x1="48" y1="176.3" x2="452" y2="176.3" stroke="#d03b3b" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text class="svg-label" x="452" y="171.3" text-anchor="end" style="fill:#d03b3b">bark line</text>
+        <circle cx="150" cy="17" r="10" fill="#fab219"/><text class="svg-arcade" x="150" y="21" text-anchor="middle" font-size="16" fill="#0b0b0a">1</text><circle cx="186" cy="17" r="10" fill="#fab219"/><text class="svg-arcade" x="186" y="21" text-anchor="middle" font-size="16" fill="#0b0b0a">2</text><circle cx="222" cy="17" r="10" fill="#fab219"/><text class="svg-arcade" x="222" y="21" text-anchor="middle" font-size="16" fill="#0b0b0a">3</text><circle cx="258" cy="17" r="10" fill="#fab219"/><text class="svg-arcade" x="258" y="21" text-anchor="middle" font-size="16" fill="#0b0b0a">4</text>
+        <text class="svg-label" x="308" y="86">echo, skipped</text>
+        <text class="svg-arcade" x="210" y="232" text-anchor="middle" font-size="20" fill="#fab219">BARK EVENT: 4 BARKS</text>
+      </svg>
+      <figcaption>A made-up example, not real data. The top line is loudness in the bark range; the bars underneath are YAMNet's barking score every half second.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 5: human check and personal model -->
+  <section class="card">
+    <div class="step">STEP 5</div>
+    <div class="title">A HUMAN IN THE LOOP</div>
+    <p>Every bark event and near miss gets a short audio clip. Those clips are listened to and marked <b>Bark</b> or <b>Not a bark</b>. A false alarm marked Not a bark comes off the count; a near miss marked Bark gets added. That is why a number on the main page can occasionally shift a little after the fact.</p>
+    <p><b>Learning one particular dog.</b> YAMNet knows what dogs sound like in general. It doesn't know this dog. Along with its scores, YAMNet produces a kind of sound fingerprint: a list of 1,024 numbers that describes what a sound is like. Using the labeled clips as examples, a small second model learned which fingerprints belong to this dog and which belong to false alarms. That model now makes the final bark-or-not call, while YAMNet still finds the candidates and the loudness check still does the counting.</p>
+    <div class="chips">
+      <span class="chip"><b>1,024</b> NUMBERS PER FINGERPRINT</span>
+      <span class="chip"><b>2</b> MODELS WORKING TOGETHER</span>
+    </div>
+  </section>
+
+  <!-- 6: publishing -->
+  <section class="card arcade">
+    <div class="step">STEP 6</div>
+    <div class="title">GETTING TO THIS PAGE</div>
+    <p>About once a minute, the counter sends a small file of numbers to a web host: today's count, the records, the history and so on. The pages you are reading just load that file and draw it.</p>
+    <p>It only goes one way. The website is a copy, not a window: nothing at home can be reached from the internet, and this page has no way to talk back to the counter. No audio is ever sent here, only numbers.</p>
+    <div class="chips">
+      <span class="chip"><b>ABOUT 1</b> UPDATE A MINUTE</span>
+      <span class="chip"><b>0</b> AUDIO ON THE WEB</span>
+      <span class="chip"><b>ONE-WAY</b> TRIP</span>
+    </div>
+  </section>
+
+  <!-- common questions -->
+  <section class="card qa">
+    <div class="step">COMMON QUESTIONS</div>
+    <div class="title">FAQ</div>
+    <h3>Is it recording everything?</h3>
+    <p>No. Sound is checked as it streams in and then thrown away. Only a few seconds around each possible bark are kept, so they can be checked by ear, and those clips delete themselves after a while.</p>
+    <h3>Can it hear what people say?</h3>
+    <p>It doesn't understand words. To YAMNet, a conversation is just "speech," one category out of 521. The counter ignores it.</p>
+    <h3>What about howls?</h3>
+    <p>Howls are counted separately, one per howl no matter how long it goes on. They don't count toward the bark totals or the bark records.</p>
+    <h3>Why doesn't the count go up the second he barks?</h3>
+    <p>A bark event isn't finished until there's been about a second and a half of quiet, and the website copy only refreshes about once a minute. Long barking spells show up in one jump when they end.</p>
+    <h3>How accurate is it?</h3>
+    <p>Very close, but not perfect. Barks that land right on top of each other can be counted as one. The human check catches the bigger mistakes.</p>
+  </section>
+
+  <!-- glossary -->
+  <section class="card arcade">
+    <div class="step">READING THE MAIN PAGE</div>
+    <div class="title">WHAT THE TERMS MEAN</div>
+    <dl class="terms">
+      <dt>SPELL</dt>
+      <dd>One continuous burst of barking. A spell can be a single bark or dozens in a row.</dd>
+      <dt>BEST MINUTE / HOUR</dt>
+      <dd>The most barks in any 60 seconds or any 60 minutes, not just on the clock. A best hour could run from 2:37 to 3:37.</dd>
+      <dt>BEST DAY</dt>
+      <dd>The most barks from midnight to midnight.</dd>
+      <dt>LONGEST QUIET</dt>
+      <dd>The longest time between barks. If the microphone goes offline for more than a minute, that ends the stretch, because nobody knows what happened while it was off. Howls don't end it.</dd>
+      <dt>BUSY STREAK</dt>
+      <dd>Days in a row with more barks than his 30-day average.</dd>
+      <dt>QUIET STREAK</dt>
+      <dd>Days in a row with fewer than 50 barks. Days where the microphone was offline for more than an hour are skipped: they neither count toward a streak nor break it.</dd>
+      <dt>HEATMAP COLORS</dt>
+      <dd>Each step in color is 50 barks in an hour, from dark purple (1 to 50) up to pale yellow (more than 400).</dd>
+      <dt>MIC STATUS</dt>
+      <dd><b>Listening</b> means sound is coming in. <b>Silent</b> means the microphone is connected but hearing nothing at all, which usually means a loose wire. <b>Offline</b> means the counter isn't getting sound or the page hasn't been updated recently.</dd>
+    </dl>
+  </section>
+
+  <footer><a href="./">Back to the counter</a></footer>
+</main>
+</body>
+</html>
