@@ -1320,7 +1320,7 @@ BADGES = [
     ("extermination", "Extermination", "record", "At least one bark in all 24 hours of a day"),
     ("headshot", "Headshot", "record", "One lone bark with 30 minutes of silence on both sides"),
     ("record_breaker", "Record Breaker", "record", "Break a record that stood a day or more"),
-    ("triple_crown", "Triple Crown", "record", "Minute, hour and day records all fall on one day"),
+    ("triple_crown", "Triple Crown", "record", "Minute, hour and day records all fall on one day, each after standing a day or more"),
     ("hot_streak", "Hot Streak", "record", "A 7-day busy streak"),
     ("the_flood", "The Flood", "record", "His first howl"),
     ("m10k", "10K", "lifetime", "10,000 barks all time"),

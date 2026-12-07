@@ -199,6 +199,7 @@
       <li>If it gets close but not quite there, it is saved as a <b>near miss</b> so a person can check it later.</li>
       <li>Anything lower is ignored.</li>
     </ul>
+    <p class="note">That's the starting setup. Step 5 explains how a second model, trained on this dog, now makes the final bark-or-not call.</p>
   </section>
 
   <!-- 4: counting -->
@@ -206,7 +207,7 @@
     <div class="step">STEP 4</div>
     <div class="title">HOW MANY?</div>
     <p>YAMNet is good at saying "there is barking going on right now," but it can't tell you whether that was two barks or twenty. So a second, simpler check does the counting.</p>
-    <p>It watches for <b>sudden jumps in loudness</b>. Each sharp jump is one bark. It only listens in the pitch range where barks live (roughly 400 to 3,000 vibrations a second), so a deep, steady rumble from something like an appliance can't drown the barks out. Much quieter blips, like an echo, are skipped, and faint barks at the very start or end of a burst still get counted as part of it.</p>
+    <p>It watches for <b>sudden jumps in loudness</b>. Each sharp jump is one bark. It only listens in the pitch range where barks live (roughly 400 to 3,000 vibrations a second), so a deep, steady rumble from something like an appliance can't drown the barks out. Much quieter blips, like an echo, are skipped. Barks at the very start or end of a burst that YAMNet scored too low still get counted as part of it, as long as they're about as loud as the rest.</p>
     <p>These rules were tuned by counting real recordings by ear and adjusting until the counter agreed.</p>
     <figure>
       <svg viewBox="0 0 460 240" role="img" aria-label="Example: four sharp loudness jumps during a stretch where the barking score is high are counted as four barks; a small echo is skipped">
@@ -244,10 +245,10 @@
   <section class="card arcade">
     <div class="step">STEP 6</div>
     <div class="title">GETTING TO THIS PAGE</div>
-    <p>About once a minute, the counter sends a small file of numbers to a web host: today's count, the records, the history and so on. The pages you are reading just load that file and draw it.</p>
+    <p>At least once a minute, and as often as every 15 seconds while barks are coming in, the counter sends a small file of numbers to a web host: today's count, the records, the history and so on. The main page just loads that file and draws it.</p>
     <p>It only goes one way. The website is a copy, not a window: nothing at home can be reached from the internet, and this page has no way to talk back to the counter. No audio is ever sent here, only numbers.</p>
     <div class="chips">
-      <span class="chip"><b>ABOUT 1</b> UPDATE A MINUTE</span>
+      <span class="chip"><b>1+</b> UPDATES A MINUTE</span>
       <span class="chip"><b>0</b> AUDIO ON THE WEB</span>
       <span class="chip"><b>ONE-WAY</b> TRIP</span>
     </div>
@@ -258,7 +259,7 @@
     <div class="step">COMMON QUESTIONS</div>
     <div class="title">FAQ</div>
     <h3>Is it recording everything?</h3>
-    <p>No. Sound is checked as it streams in and then thrown away. Only a few seconds around each possible bark are kept, so they can be checked by ear, and those clips delete themselves after a while.</p>
+    <p>No. Sound is checked as it streams in and then thrown away. Only a short clip of each possible bark is kept, so it can be checked by ear, and the clips delete themselves after a while.</p>
     <h3>Can it hear what people say?</h3>
     <p>It doesn't understand words. To YAMNet, a conversation is just "speech," one category out of 521. The counter ignores it.</p>
     <h3>What about howls?</h3>
@@ -283,13 +284,13 @@
       <dt>LONGEST QUIET</dt>
       <dd>The longest time between barks. If the microphone goes offline for more than a minute, that ends the stretch, because nobody knows what happened while it was off. Howls don't end it.</dd>
       <dt>BUSY STREAK</dt>
-      <dd>Days in a row with more barks than his 30-day average.</dd>
+      <dd>Days in a row where he barked more than his average for the 30 days before. Only finished days count.</dd>
       <dt>QUIET STREAK</dt>
-      <dd>Days in a row with fewer than 50 barks. Days where the microphone was offline for more than an hour are skipped: they neither count toward a streak nor break it.</dd>
+      <dd>Days in a row with fewer than 50 barks. For both streaks, a day when the microphone was offline for more than an hour is skipped: it neither counts toward a streak nor breaks it.</dd>
       <dt>HEATMAP COLORS</dt>
-      <dd>Each step in color is 50 barks in an hour, from dark purple (1 to 50) up to pale yellow (more than 400).</dd>
+      <dd>Each step in color on the heatmap is 50 barks in an hour, from dark purple (1 to 50) up to pale yellow (more than 400).</dd>
       <dt>MIC STATUS</dt>
-      <dd><b>Listening</b> means sound is coming in. <b>Silent</b> means the microphone is connected but hearing nothing at all, which usually means a loose wire. <b>Offline</b> means the counter isn't getting sound or the page hasn't been updated recently.</dd>
+      <dd><b>Listening</b> means sound is coming in. <b>Mic hearing no sound</b> means the microphone is connected but hearing nothing at all, which usually means a loose wire. <b>Mic offline</b> means the counter isn't getting any sound from it. <b>Counter offline</b> means the page hasn't had an update in 5 minutes.</dd>
     </dl>
   </section>
 
