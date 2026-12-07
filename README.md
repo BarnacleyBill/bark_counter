@@ -28,6 +28,7 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
 | `app/barkcounter.py` | The server: audio input, detection, counting, storage, web pages, public upload |
 | `app/web/index.html` | Internal page |
 | `app/web/public.html` | Public page |
+| `app/web/how.html` | "How it works" page for the public site, uploaded as `how-it-works` and linked from the public page footer |
 | `app/send_wav.py` | Test tool: streams WAV files to the server as if they came from the mic |
 | `firmware/barkcounter_s3/barkcounter_s3.ino` | Mic firmware for the XIAO ESP32-S3 (wiring is in the comment at the top) |
 | `firmware/barkcounter_s3/secrets.h.example` | Template for the firmware's Wi-Fi and update passwords |

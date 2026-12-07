@@ -99,6 +99,7 @@ AUDIO_TIMEOUT = 5.0    # the mic streams nonstop; this long with no audio = mic 
 MERGE_GAP = 60.0       # mic gaps shorter than this (Wi-Fi blips, restarts) don't end a quiet stretch
 SILENT_DB = -100.0     # a working mic always hears something; at or below this a wire is off
 PUBLIC_HTML = os.path.join(WEB_DIR, "public.html")
+PUBLIC_HOW_HTML = os.path.join(WEB_DIR, "how.html")   # "How it works", served at /how-it-works
 PUBLIC_MIN_GAP = 15.0     # public data file: upload at most this often when something changes...
 PUBLIC_HEARTBEAT = 60.0   # ...and at least this often, so the page can tell the counter is up
 PUBLIC_DATA_CACHE = "public, max-age=30"   # how long Cloudflare (and browsers) keep each copy
@@ -1492,6 +1493,9 @@ class PublicPage:
             with open(PUBLIC_HTML, "rb") as f:
                 html = f.read()
             await self.r2.put(session, "index.html", html, "text/html; charset=utf-8", PUBLIC_PAGE_CACHE)
+            with open(PUBLIC_HOW_HTML, "rb") as f:
+                how = f.read()
+            await self.r2.put(session, "how-it-works", how, "text/html; charset=utf-8", PUBLIC_PAGE_CACHE)
             self.page_sent = True
         key = self.server.public_key()
         since = None if self.last_push is None else now - self.last_push
