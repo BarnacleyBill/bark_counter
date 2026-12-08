@@ -76,6 +76,8 @@
   .tile .hero.flash { animation: flash 1s 3; }
   .tile .big { font-size: 24px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .tile .sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+  .tile .cap { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .tile .big.avg2 { margin-top: 10px; }
   .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; }
   .status .icon { font-size: 12px; }
   @keyframes flash { 0%, 100% { color: var(--text-primary); } 50% { color: var(--warning); } }
@@ -466,8 +468,11 @@
       <div class="sub" id="t-last-sub"></div>
     </div>
     <div class="card tile">
-      <div class="label">7-day average</div>
+      <div class="label">Daily average</div>
       <div class="big" id="t-avg">-</div>
+      <div class="cap" id="t-avg-cap">Last 7 days</div>
+      <div class="big avg2" id="t-avg-all">-</div>
+      <div class="cap">All time</div>
       <div class="sub" id="t-avg-sub"></div>
     </div>
     <div class="card tile">
@@ -602,6 +607,8 @@ function hourLabel(h) {
   const hh = h % 12 === 0 ? 12 : h % 12;
   return hh + ap;
 }
+// one decimal place, always ("506.0 / day", not "506 / day")
+const perDay = (v) => v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " / day";
 function niceMax(v) {
   if (v <= 4) return 4;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
@@ -723,13 +730,16 @@ function renderTiles(d, stale, age) {
 
   if (d.avg7 === null) {
     $("t-avg").textContent = "-";
+    $("t-avg-cap").textContent = "Last 7 days";
     $("t-avg-sub").textContent = "Not enough history yet";
   } else {
-    $("t-avg").textContent = d.avg7 + " / day";
+    $("t-avg").textContent = perDay(d.avg7);
+    $("t-avg-cap").textContent = d.avg7_days === 7 ? "Last 7 days" : `Last ${plural(d.avg7_days, "day")}`;
     const diff = Math.round(d.today - d.avg7);
-    const rel = diff === 0 ? "Today is right on average" : `Today: ${Math.abs(diff)} ${diff > 0 ? "above" : "below"} so far`;
-    $("t-avg-sub").textContent = `${rel} · from ${plural(d.avg7_days, "day")}`;
+    $("t-avg-sub").textContent = diff === 0 ? "Today is right on the 7-day average"
+      : `Today: ${Math.abs(diff).toLocaleString()} ${diff > 0 ? "above" : "below"} the 7-day average so far`;
   }
+  $("t-avg-all").textContent = d.avg_all == null ? "-" : perDay(d.avg_all);
 
   if (d.all_time) {
     $("t-all").textContent = d.all_time.barks.toLocaleString() + (d.all_time.barks === 1 ? " bark" : " barks");

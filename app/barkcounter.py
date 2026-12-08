@@ -741,6 +741,21 @@ class Store:
             return None, 0
         return sum(vals) / len(vals), len(vals)
 
+    def avg_all(self):
+        """Average barks per day over every finished day since tracking began (same day rules as avg7)."""
+        first = self.first_day()
+        if not first:
+            return None, 0
+        today = now_local().date()
+        d, n, total = datetime.fromisoformat(first).date(), 0, 0
+        while d < today:
+            total += self.counts.get(d.isoformat(), 0)
+            n += 1
+            d += timedelta(days=1)
+        if not n:
+            return None, 0
+        return total / n, n
+
     def hourly(self, day):
         hours = [0] * 24
         for i in self.events_on(day) + self.near_on(day):
@@ -2064,6 +2079,7 @@ class Server:
         today = today_str()
         barks, howls = st.totals(today)
         avg, avg_days = st.avg7()
+        avg_all, avg_all_days = st.avg_all()
         last = st.last_bark()
         return {
             "generated": now_local().isoformat(timespec="seconds"),
@@ -2074,6 +2090,8 @@ class Server:
             "last_bark": None if last is None else last["ts"].isoformat(timespec="seconds"),
             "avg7": None if avg is None else round(avg, 1),
             "avg7_days": avg_days,
+            "avg_all": None if avg_all is None else round(avg_all, 1),
+            "avg_all_days": avg_all_days,
             "all_time": {"barks": sum(st.counts.values()), "since": st.first_day()},
             "quiet_since": self.quiet_since(),
             "mic": self._public_mic(),
