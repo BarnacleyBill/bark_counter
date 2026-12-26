@@ -31,6 +31,7 @@ Files in /data:
   near_misses.csv      candidates that were not counted
   labels.json          your Bark / Not a bark labels
   settings.json        settings changed on the web page
+  pauses.json          when recording was paused from the web page
   personal_model.npz   your trained model (+ personal_model.json: its stats)
   clips/<day>/*.wav    short audio clips of events and near misses (auto-deleted)
   embeddings/<day>/*.npy  sound fingerprints (kept while labelled)
@@ -344,6 +345,7 @@ class Store:
         self.clip_dir = os.path.join(data_dir, "clips")
         self.emb_dir = os.path.join(data_dir, "embeddings")
         self.version = 0     # bumped on every change, so the page knows to refresh
+        self.pauses = PauseLog(data_dir)
 
         self.counts = {}
         if os.path.exists(self.counts_path):
@@ -725,8 +727,14 @@ class Store:
             out.append({"date": d, "barks": self.counts.get(d, 0), "howls": self.totals(d)[1]})
         return out
 
+    def left_out(self, day):
+        """True when recording was paused for more than an hour of this day. Its count is too low
+        to compare with other days, so it stays out of the averages."""
+        return self.pauses.seconds(_midnight(day), _midnight(_next_day(day))) > PAUSE_SKIP
+
     def avg7(self):
-        """Average barks over the (up to) 7 days before today, only days since tracking began."""
+        """Average barks over the (up to) 7 days before today, only days since tracking began.
+        Days that were paused for more than an hour are left out."""
         first = self.first_day()
         if not first:
             return None, 0
@@ -736,6 +744,8 @@ class Store:
             d = today - timedelta(days=i)
             if d.isoformat() < first:
                 break
+            if self.left_out(d.isoformat()):
+                continue
             vals.append(self.counts.get(d.isoformat(), 0))
         if not vals:
             return None, 0
@@ -749,8 +759,9 @@ class Store:
         today = now_local().date()
         d, n, total = datetime.fromisoformat(first).date(), 0, 0
         while d < today:
-            total += self.counts.get(d.isoformat(), 0)
-            n += 1
+            if not self.left_out(d.isoformat()):
+                total += self.counts.get(d.isoformat(), 0)
+                n += 1
             d += timedelta(days=1)
         if not n:
             return None, 0
@@ -779,6 +790,51 @@ class Store:
         if self.has_clip(i):
             out["clip"] = f"clips/{self.day_of(i)}/{safe_name(i['id'])}.wav"
         return out
+
+
+# ---------------------------------------------------------------- pauses
+PAUSE_SKIP = 3600      # a day paused for longer than this is left out of the averages
+
+
+class PauseLog:
+    """When recording was paused from the web page. While paused, the mic's audio is thrown away
+    as it arrives: nothing is detected, counted or saved. To the statistics it's the same as the
+    mic being off. The last span has no end while a pause is running, and that's kept on disk,
+    so a restart doesn't quietly start recording again."""
+
+    def __init__(self, data_dir):
+        self.path = os.path.join(data_dir, "pauses.json")
+        self.spans = []          # [start, end] in epoch seconds; end is None while paused
+        if os.path.exists(self.path):
+            try:
+                with open(self.path) as f:
+                    self.spans = [[float(a), None if b is None else float(b)] for a, b in json.load(f)]
+            except (OSError, ValueError, TypeError) as e:
+                log(f"WARNING: can't read {self.path} ({e}) - starting unpaused")
+                self.spans = []
+
+    @property
+    def since(self):
+        """Start of the pause that's running now, or None."""
+        return self.spans[-1][0] if self.spans and self.spans[-1][1] is None else None
+
+    def start(self, now):
+        if self.since is None:
+            self._save(self.spans + [[now, None]])
+
+    def stop(self, now):
+        if self.since is not None:
+            self._save(self.spans[:-1] + [[self.spans[-1][0], max(self.spans[-1][0], now)]])
+
+    def _save(self, spans):
+        # written first: if the disk write fails, the pause state doesn't change
+        write_json_atomic(self.path, [[round(a, 1), None if b is None else round(b, 1)] for a, b in spans])
+        self.spans = spans
+
+    def seconds(self, a, b):
+        """Seconds paused between a and b."""
+        now = time.time()
+        return sum(max(0.0, min(b, now if e is None else e) - max(a, s)) for s, e in self.spans)
 
 
 # ---------------------------------------------------------------- listening log
@@ -1020,7 +1076,7 @@ def monthly_totals(store):
                                        "best": None, "current": d[:7] == today[:7]})
         v = store.counts.get(d, 0)
         m["total"] += v
-        if d < today:                       # the average only uses days that are over
+        if d < today and not store.left_out(d):   # the average only uses full days that are over
             m["done_total"] += v
             m["done_days"] += 1
         if v > 0 and (m["best"] is None or v > m["best"]["barks"]):
@@ -1033,6 +1089,20 @@ def monthly_totals(store):
     return out
 
 
+def hours_or_paused(store, day):
+    """Barks for each hour of the day, with None for hours that were mostly paused."""
+    hours = store.hourly(day)
+    start = _midnight(day)
+    if store.pauses.seconds(start, _midnight(_next_day(day))) <= 0:
+        return hours
+    base = datetime.combine(date.fromisoformat(day), datetime.min.time(), TZ)
+    for h in range(24):
+        a = base.replace(hour=h).timestamp()
+        if store.pauses.seconds(a, a + 3600) > 1800:
+            hours[h] = None
+    return hours
+
+
 def schedule(store):
     """Average barks for each hour of the day, over finished days: all of them, and the last 30."""
     first = store.first_day()
@@ -1040,8 +1110,14 @@ def schedule(store):
     if not first or first > yesterday:
         return None
     days = _day_range(first, yesterday)
-    hours = {d: store.hourly(d) for d in days}
-    avg = lambda ds: [round(sum(hours[d][h] for d in ds) / len(ds), 1) for h in range(24)]
+    hours = {d: hours_or_paused(store, d) for d in days}
+
+    def avg(ds):
+        out = []
+        for h in range(24):
+            vals = [hours[d][h] for d in ds if hours[d][h] is not None]
+            out.append(round(sum(vals) / len(vals), 1) if vals else 0)
+        return out
     recent = days[-SCHEDULE_RECENT_DAYS:]
     return {"all": avg(days), "all_days": len(days), "recent": avg(recent), "recent_days": len(recent)}
 
@@ -1369,6 +1445,327 @@ def history(store, listen, now):
         "schedule": schedule(store),
         "streaks": streak_info,
         "spells": spell_records(store),
+    }
+
+
+# ---------------------------------------------------------------- statistics (internal page)
+SESSION_GAP = 300.0         # a session is barks with less than 5 minutes between one and the next
+TYPICAL_DAYS = 30           # "a typical day" is the average of this many days before today
+TOP_N = 10
+SPELL_SIZES = [(1, 1), (2, 2), (3, 4), (5, 9), (10, 19), (20, 49), (50, None)]           # barks
+SESSION_MINS = [(0, 1), (1, 5), (5, 10), (10, 20), (20, 40), (40, 60), (60, None)]       # minutes
+QUIET_MINS = [(5, 10), (10, 20), (20, 30), (30, 60), (60, 120), (120, 240), (240, None)]  # minutes
+DAY_SIZES = [(0, 49), (50, 99), (100, 199), (200, 299), (300, 499), (500, 749), (750, 999), (1000, None)]
+
+
+def _median(vals):
+    v = sorted(vals)
+    n = len(v)
+    return None if not n else v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def _bins(values, edges, whole):
+    """How many values land in each (low, high) group. whole=True: high is included."""
+    out = [0] * len(edges)
+    for v in values:
+        for i, (lo, hi) in enumerate(edges):
+            if v >= lo and (hi is None or (v <= hi if whole else v < hi)):
+                out[i] += 1
+                break
+    return [{"lo": lo, "hi": hi, "count": c} for (lo, hi), c in zip(edges, out)]
+
+
+def _split_by_hour(spans):
+    """Seconds covered by spans in each clock hour: {epoch hour: seconds}."""
+    out = {}
+    for a, b in spans:
+        h = int(a // 3600)
+        while h * 3600 < b:
+            out[h] = out.get(h, 0.0) + min(b, (h + 1) * 3600) - max(a, h * 3600)
+            h += 1
+    return out
+
+
+def full_stats(store, listen, now, hist, recs):
+    """Everything on the internal page's Stats tab. Same counts as the rest of the page:
+    labels apply, and a bark belongs to the day and hour its event was logged in."""
+    first = store.first_day()
+    if not first:
+        return {"empty": True}
+    iso = lambda t: datetime.fromtimestamp(t, TZ).isoformat(timespec="seconds")
+    today = today_str()
+    days = _day_range(first, today)
+    done = days[:-1]
+    counts = {d: store.counts.get(d, 0) for d in days}
+    midnight = {d: _midnight(d) for d in days}
+    midnight[_next_day(today)] = _midnight(_next_day(today))
+    span_of = lambda d: (midnight[d], midnight[_next_day(d)])
+    left_out = {d for d in done if store.left_out(d)}
+    usable = [d for d in done if d not in left_out]      # days the averages use
+    typical = usable[-TYPICAL_DAYS:]
+
+    times = [t for t in store.all_bark_times() if t <= now]
+    t0 = bisect_left(times, midnight[today])
+    today_times = times[t0:]
+    between = lambda a, b: bisect_left(times, b) - bisect_left(times, a)
+
+    # ---- hour by hour, and which hours the mic was off (offline or paused)
+    spans = listen.merged(now)
+    tracked = listen.first()
+    heard = _split_by_hour(spans)
+    grid, off, outage = {}, {}, {}
+    for d in days:
+        grid[d] = store.hourly(d)
+        base = datetime.combine(date.fromisoformat(d), datetime.min.time(), TZ)
+        flags = []
+        for h in range(24):
+            a = base.replace(hour=h).timestamp()
+            length = min(now, a + 3600) - a
+            flags.append(bool(tracked is not None and a >= tracked and length > 0
+                              and heard.get(int(a // 3600), 0.0) < length / 2))
+        off[d] = flags
+        a, b = span_of(d)
+        b = min(b, now)
+        if tracked is None or b <= tracked:
+            outage[d] = None        # before the listening log existed
+        else:
+            a = max(a, tracked)
+            got = sum(v for k, v in heard.items() if a // 3600 <= k < b / 3600)
+            outage[d] = max(0.0, b - a - got)
+    usual = {d: hours_or_paused(store, d) if d in left_out or store.pauses.seconds(*span_of(d)) else grid[d]
+             for d in done}
+
+    # ---- spells (one bark event each) and sessions
+    spells = []
+    for e in store.events:
+        n = store.counted(e) if e["type"] == "bark" else 0
+        if n:
+            bt = store.bark_times_of(e)
+            spells.append({"day": store.day_of(e), "at": e["ts"].timestamp(), "barks": n,
+                           "secs": max(e["duration"], bt[-1] - bt[0] if len(bt) > 1 else 0.0)})
+    sessions = []
+    for r in _runs(times, SESSION_GAP):
+        sessions.append({"start": r[0], "end": r[-1], "secs": r[-1] - r[0], "barks": len(r),
+                         "day": datetime.fromtimestamp(r[0], TZ).strftime("%Y-%m-%d")})
+    quiet = []           # finished quiet stretches while the mic was listening
+    for k, (a, b) in enumerate(spans):
+        gaps = quiet_in_span(times, a, b)
+        if listen.open and k == len(spans) - 1:
+            gaps = gaps[:-1]
+        quiet += [(g[0], g[1]) for g in gaps]
+
+    def per_day(items, key=lambda i: 1):
+        out = {}
+        for i in items:
+            out[i["day"]] = out.get(i["day"], 0) + key(i)
+        return out
+    spells_day, sessions_day = per_day(spells), per_day(sessions)
+    secs_day = per_day(spells, lambda i: i["secs"])
+    hours_day = {d: sum(1 for v in grid[d] if v) for d in days}
+    howls_day = {}
+    for e in store.events:
+        if e["type"] == "howl" and store.labels.get(e["id"]) != "no":
+            howls_day[store.day_of(e)] = howls_day.get(store.day_of(e), 0) + e["count"]
+    mean = lambda by, ds: sum(by.get(d, 0) for d in ds) / len(ds) if ds else None
+    rnd = lambda v, n=1: None if v is None else round(v, n)
+
+    # ---- today against a typical day
+    into = now - midnight[today]
+    by_now = [between(midnight[d], midnight[d] + into) for d in typical]
+    typical_now = sum(by_now) / len(by_now) if by_now else None
+    typical_all = mean(counts, typical)
+    curve = None
+    if typical:
+        run, curve = 0.0, []
+        for h in range(24):
+            vals = [grid[d][h] for d in typical]
+            run += sum(vals) / len(vals)
+            curve.append(round(run, 1))
+    run, today_curve = 0, []
+    for h in range(datetime.fromtimestamp(now, TZ).hour + 1):
+        run += grid[today][h]
+        today_curve.append(run)
+
+    # ---- records: value, when, and today's number to set against it
+    records = []
+
+    def record(rid, label, kind, value, day=None, start=None, end=None, now_value=None, note=None):
+        if value:
+            records.append({"id": rid, "label": label, "kind": kind, "value": value, "day": day,
+                            "start": None if start is None else iso(start),
+                            "end": None if end is None else iso(end), "today": now_value, "note": note})
+    day_at = lambda t: datetime.fromtimestamp(t, TZ).strftime("%Y-%m-%d")
+    for rid, label, width in (("s10", "Most in 10 seconds", 10), ("minute", "Most in a minute", 60),
+                              ("m10", "Most in 10 minutes", 600), ("hour", "Most in any 60 minutes", 3600)):
+        b, tb = busiest(times, width), busiest(today_times, width)
+        if b:
+            record(rid, label, "count", b["value"], day_at(b["start"]), b["start"], b["end"],
+                   tb["value"] if tb else 0)
+
+    def best_of(by):
+        """(day, value) of the highest day; the earliest wins a tie."""
+        d = max(sorted(by), key=lambda k: by[k], default=None)
+        return (None, 0) if d is None else (d, by[d])
+    cells = [(grid[d][h], d, h) for d in days for h in range(24) if grid[d][h]]
+    if cells:
+        v, d, h = max(cells, key=lambda c: c[0])
+        record("clock", "Most in a clock hour", "count", v, d, now_value=max(grid[today]), note=f"hour:{h}")
+    d, v = best_of(counts)
+    record("day", "Most in a day", "count", v, d, now_value=counts[today])
+    weeks = {}
+    for d in days:
+        monday = (date.fromisoformat(d) - timedelta(days=date.fromisoformat(d).weekday())).isoformat()
+        weeks[monday] = weeks.get(monday, 0) + counts[d]
+    this_monday = (date.fromisoformat(today) - timedelta(days=date.fromisoformat(today).weekday())).isoformat()
+    d, v = best_of(weeks)
+    record("week", "Most in a week", "count", v, None if d is None else max(d, first),
+           now_value=weeks.get(this_monday, 0), note="week")
+
+    def top(items, key):
+        return max(items, key=lambda i: i[key], default=None)
+    ses_today = [i for i in sessions if i["day"] == today]
+    sp_today = [i for i in spells if i["day"] == today]
+    if sessions:
+        b = top(sessions, "secs")
+        record("ses_long", "Longest session", "dur", round(b["secs"]), b["day"], b["start"], b["end"],
+               round(max((i["secs"] for i in ses_today), default=0)), f"barks:{b['barks']}")
+        b = top(sessions, "barks")
+        record("ses_big", "Most barks in a session", "count", b["barks"], b["day"], b["start"], b["end"],
+               max((i["barks"] for i in ses_today), default=0))
+    if spells:
+        b = top(spells, "secs")
+        record("sp_long", "Longest spell", "dur", round(b["secs"], 1), b["day"], b["at"] - b["secs"], None,
+               round(max((i["secs"] for i in sp_today), default=0), 1), f"barks:{b['barks']}")
+        b = top(spells, "barks")
+        record("sp_big", "Most barks in a spell", "count", b["barks"], b["day"], b["at"], None,
+               max((i["barks"] for i in sp_today), default=0))
+    d, v = best_of(spells_day)
+    record("sp_day", "Most spells in a day", "count", v, d, now_value=spells_day.get(today, 0))
+    d, v = best_of(secs_day)
+    record("time_day", "Most time barking in a day", "dur", round(v), d, now_value=round(secs_day.get(today, 0)))
+    d, v = best_of(hours_day)
+    record("hours_day", "Most hours of the day with a bark", "of24", v, d, now_value=hours_day[today])
+    d, v = best_of(howls_day)
+    record("howls", "Most howls in a day", "count", v, d, now_value=howls_day.get(today, 0))
+    q, cur = recs["quiet"], recs["current_quiet"]
+    if q:
+        records.append({"id": "quiet", "label": "Longest quiet stretch", "kind": "dur", "value": q["seconds"],
+                        "day": q["start"][:10], "start": q["start"], "end": q["end"],
+                        "today": cur["seconds"] if cur else None, "note": "ongoing" if q["ongoing"] else "now"})
+    st = hist["streaks"]
+    for rid, label in (("busy", "Longest busy streak"), ("quiet", "Longest quiet-day streak")):
+        if st and st[rid]["best"]:
+            b, c = st[rid]["best"], st[rid]["current"]
+            records.append({"id": "streak_" + rid, "label": label, "kind": "days", "value": b["days"],
+                            "day": b["start"], "start": None, "end": None, "today": c["days"] if c else 0,
+                            "note": "streak:" + b["end"]})
+    # the quietest day needs a day the mic heard nearly all of
+    full = [d for d in done if outage[d] is not None and outage[d] <= STREAK_SKIP_OUTAGE
+            and tracked <= midnight[d]]
+    if full:
+        d = min(full, key=lambda k: counts[k])
+        records.append({"id": "quietest", "label": "Quietest full day", "kind": "count", "value": counts[d],
+                        "day": d, "start": None, "end": None, "today": None, "note": None})
+
+    # ---- by weekday, and weekday by hour
+    by_wd = [[d for d in usable if date.fromisoformat(d).weekday() == w] for w in range(7)]
+    weekday = [{"avg": rnd(mean(counts, ds)), "days": len(ds)} for ds in by_wd]
+    week_hours = []
+    for w in range(7):
+        ds = [d for d in done if date.fromisoformat(d).weekday() == w]
+        row = []
+        for h in range(24):
+            vals = [usual[d][h] for d in ds if usual[d][h] is not None]
+            row.append(round(sum(vals) / len(vals), 1) if vals else None)
+        week_hours.append(row)
+
+    # ---- the usual first and last bark of a day (5 AM starts the day, so late nights don't count as early)
+    firsts, lasts = [], []
+    for d in usable:
+        a, b = span_of(d)
+        i, j = bisect_left(times, a + 5 * 3600), bisect_left(times, b)
+        if i < j:
+            firsts.append(times[i] - a)
+            lasts.append(times[j - 1] - a)
+    clock = lambda secs: None if secs is None else f"{int(secs // 3600) % 24:02d}:{int(secs % 3600 // 60):02d}"
+
+    # ---- the counter itself
+    listened = sum(b - a for a, b in spans)
+    since = None if tracked is None else now - tracked
+    paused = 0.0 if tracked is None else store.pauses.seconds(tracked, now)
+    since_tracked = 0 if tracked is None else len(times) - bisect_left(times, tracked)
+    judged = [i for i in store.events + store.near if i["type"] != "howl" and store.labels.get(i["id"])]
+    wrong = sum(1 for i in judged if (i["type"] == "bark") != (store.labels[i["id"]] == "yes"))
+
+    day7, day14 = now - 7 * 86400, now - 14 * 86400
+    prev7 = between(day14, day7) if days[0] <= day_at(day14) else None
+    ranked = sorted(counts.values(), reverse=True)
+    rec_marks = {c["date"]: c["records"] for c in hist["calendar"]}
+    top_items = lambda items, key: sorted(items, key=lambda i: i[key], reverse=True)[:TOP_N]
+    current_quiet = None if not cur else (datetime.fromisoformat(cur["since"]).timestamp(), now)
+    return {
+        "today": {
+            "date": today, "barks": counts[today], "typical_now": rnd(typical_now), "typical_day": rnd(typical_all),
+            "typical_days": len(typical),
+            "projected": None if typical_all is None else round(counts[today] + max(0.0, typical_all - typical_now)),
+            "rank": ranked.index(counts[today]) + 1, "of": len(days),
+            "spells": spells_day.get(today, 0), "sessions": sessions_day.get(today, 0),
+            "barking_secs": round(secs_day.get(today, 0)), "howls": howls_day.get(today, 0),
+            "first": iso(today_times[0]) if today_times else None,
+            "peak_hour": grid[today].index(max(grid[today])) if max(grid[today]) else None,
+            "peak_hour_barks": max(grid[today]),
+        },
+        "week": {"last7": len(times) - bisect_left(times, day7), "prev7": prev7,
+                 "paused7": round(store.pauses.seconds(day7, now)),
+                 "paused14": round(store.pauses.seconds(day14, day7))},
+        "all": {
+            "barks": sum(counts.values()), "since": first, "days": len(days), "avg": rnd(store.avg_all()[0]),
+            "median": rnd(_median([counts[d] for d in usable])), "howls": sum(howls_day.values()),
+            "spells": len(spells), "sessions": len(sessions),
+            "spells_day": rnd(mean(spells_day, usable)), "sessions_day": rnd(mean(sessions_day, usable)),
+            "barks_spell": rnd(sum(i["barks"] for i in spells) / len(spells)) if spells else None,
+            "barks_session": rnd(sum(i["barks"] for i in sessions) / len(sessions)) if sessions else None,
+            "session_secs": round(_median([i["secs"] for i in sessions])) if sessions else None,
+            "barking_secs": round(sum(secs_day.values())), "barking_secs_day": rnd(mean(secs_day, usable)),
+            "per_hour": rnd(since_tracked / (listened / 3600)) if listened >= 3600 else None,
+            "hours_day": rnd(mean(hours_day, usable)),
+            "quiet_hours": rnd(100 * (1 - sum(hours_day[d] for d in usable) / (24 * len(usable)))) if usable else None,
+            "first_bark": clock(_median(firsts)), "last_bark": clock(_median(lasts)),
+            "days_since_record": hist["days_since_record"],
+        },
+        "mic": {
+            "tracked_since": None if tracked is None else iso(tracked),
+            "listening_pct": None if not since else round(100 * min(1.0, listened / since), 1),
+            "listened_secs": round(listened), "paused_secs": round(paused), "pauses": len(store.pauses.spans),
+            "offline_secs": None if since is None else round(max(0.0, since - listened - paused)),
+            "near_misses": len(store.near), "events": sum(1 for e in store.events if e["type"] == "bark"),
+            "labelled": len(judged), "labelled_wrong": wrong,
+        },
+        "curve": {"typical": curve, "today": today_curve, "now": round(into / 3600, 2), "days": len(typical)},
+        "records": records,
+        "streaks": st,
+        "days": [{"date": d, "barks": counts[d], "howls": howls_day.get(d, 0), "sessions": sessions_day.get(d, 0),
+                  "paused": round(store.pauses.seconds(*span_of(d))),
+                  "off": None if outage[d] is None else round(outage[d]),
+                  "records": rec_marks.get(d, [])} for d in days],
+        "recent_hours": [{"date": d, "hours": grid[d], "off": off[d]} for d in days[-28:]],
+        "schedule": hist["schedule"], "weekday": weekday, "week_hours": week_hours,
+        "spell_sizes": _bins([i["barks"] for i in spells], SPELL_SIZES, True),
+        "session_lengths": _bins([i["secs"] / 60 for i in sessions], SESSION_MINS, False),
+        "quiet_lengths": _bins([(b - a) / 60 for a, b in quiet], QUIET_MINS, False),
+        "day_sizes": _bins([counts[d] for d in usable], DAY_SIZES, True),
+        "top": {
+            "days": [{"day": d, "barks": counts[d]} for d in sorted(days, key=lambda k: (-counts[k], k))[:TOP_N]
+                     if counts[d]],
+            "hours": [{"day": d, "hour": h, "barks": v}
+                      for v, d, h in sorted(cells, key=lambda c: (-c[0], c[1], c[2]))[:TOP_N]],
+            "sessions": [{"start": iso(i["start"]), "end": iso(i["end"]), "secs": round(i["secs"]),
+                          "barks": i["barks"]} for i in top_items(sessions, "secs")],
+            "quiet": [{"start": iso(a), "end": iso(b), "secs": round(b - a), "ongoing": (a, b) == current_quiet}
+                      for a, b in sorted(quiet + ([current_quiet] if current_quiet else []),
+                                         key=lambda g: g[0] - g[1])[:TOP_N]],
+        },
+        "months": hist["months"], "record_log": hist["records"],
     }
 
 
@@ -1841,6 +2238,7 @@ class Server:
         self._quiet_cache = (None, None)
         self._prev_cache = (None, None)
         self._history_cache = (None, None)
+        self._stats_cache = (None, None)
         self.current = None   # writer of the active connection
         self.peer = None
         self.connected_since = None
@@ -1902,7 +2300,8 @@ class Server:
                     if not test and gain_db != 0:
                         s = np.clip(s * (10 ** (gain_db / 20)), -1.0, 1.0)
                     try:
-                        self.det.feed(s)
+                        if test or self.store.pauses.since is None:
+                            self.det.feed(s)      # paused: the audio stops here, unused
                     except Exception:
                         log("ERROR while processing audio (mic stays connected):\n"
                             + traceback.format_exc())
@@ -1912,7 +2311,10 @@ class Server:
                     self._update_listening()
                 if t - last_status >= STATUS_EVERY:
                     last_status = t
-                    log(f"listening - {self.det.status()}   today: {self.store.today()}")
+                    if self.store.pauses.since is not None and not test:
+                        log(f"paused - audio from the mic is being ignored   today: {self.store.today()}")
+                    else:
+                        log(f"listening - {self.det.status()}   today: {self.store.today()}")
         except (ConnectionResetError, OSError):
             pass
         finally:
@@ -1927,6 +2329,8 @@ class Server:
 
     def _update_listening(self):
         """Log whether the mic is really hearing sound (not just connected)."""
+        if self.store.pauses.since is not None:
+            return
         level = self.det.live_level()
         now = time.time()
         if level is not None and level > SILENT_DB:
@@ -1936,6 +2340,27 @@ class Server:
                 self.listen.touch(now)
         else:
             self.listen.stop(now)
+
+    def set_paused(self, paused):
+        """Pause or resume recording. Barks from before the pause are kept."""
+        now = time.time()
+        pauses = self.store.pauses
+        if paused == (pauses.since is not None):
+            return
+        if paused:
+            pauses.start(now)
+            if not self.det.test:
+                self.det.flush()        # save a bark that was still in progress
+                self.det.reset()        # and forget the audio held in memory
+            self.listen.stop(now)       # paused time is not quiet time
+            log("recording PAUSED from the web page")
+        else:
+            was = pauses.since
+            pauses.stop(now)
+            if not self.det.test:
+                self.det.reset()
+            log(f"recording resumed from the web page (paused for {(now - was) / 60:.0f} min)")
+        self.store.version += 1         # the averages can change, so everything refreshes
 
     def quiet_since(self):
         """Start of the current quiet stretch, or None if the mic isn't listening."""
@@ -2064,6 +2489,9 @@ class Server:
             last = None if self.last_audio is None else \
                 datetime.fromtimestamp(self.last_audio, TZ).isoformat(timespec="seconds")
             return {"state": "offline", "since": None, "last_heard": last}
+        if self.store.pauses.since is not None:
+            return {"state": "paused", "last_heard": None,
+                    "since": datetime.fromtimestamp(self.store.pauses.since, TZ).isoformat(timespec="seconds")}
         level = self.det.live_level()
         state = "silent" if level is not None and level <= SILENT_DB else "listening"
         return {"state": state, "since": self.connected_since.isoformat(timespec="seconds"),
@@ -2138,6 +2566,8 @@ class Server:
             web.post("/api/clear_day", self.api_clear_day),
             web.get("/api/model", self.api_model),
             web.get("/api/records", self.api_records),
+            web.get("/api/stats", self.api_stats),
+            web.post("/api/pause", self.api_pause),
             web.post("/api/model/train", self.api_model_train),
             web.get("/clips/{day}/{name}", self.clip),
             web.get("/export/events.csv", self.export_events),
@@ -2216,6 +2646,7 @@ class Server:
             "change_key": str(st.version),
             "personal_model_active": self.det.personal_active(),
             "quiet_since": self.quiet_since(),
+            "paused_since": self._paused_since(),
             "mic": {
                 "connected": connected,
                 "peer": self.peer,
@@ -2314,6 +2745,29 @@ class Server:
         self.listen.cut(start.timestamp(), (start + timedelta(days=1)).timestamp(), time.time())
         log(f"cleared {day} from the web page ({n_events} events, {n_near} near misses removed)")
         return web.json_response({"date": day, "events_removed": n_events, "near_misses_removed": n_near})
+
+    async def api_pause(self, request):
+        body = await self._json_body(request)
+        if not isinstance(body.get("paused"), bool):
+            raise web.HTTPBadRequest(text="paused must be true or false")
+        try:
+            self.set_paused(body["paused"])
+        except OSError as e:
+            log(f"could not save the pause: {e}")
+            raise web.HTTPInternalServerError(text="couldn't save the pause, so nothing changed")
+        return web.json_response({"paused_since": self._paused_since()})
+
+    def _paused_since(self):
+        since = self.store.pauses.since
+        return None if since is None else datetime.fromtimestamp(since, TZ).isoformat(timespec="seconds")
+
+    async def api_stats(self, request):
+        now = time.time()
+        key = (self.store.version, self.listen.version, today_str(), int(now // 60))
+        if self._stats_cache[0] != key:
+            self._stats_cache = (key, json.dumps(full_stats(
+                self.store, self.listen, now, self.history(), self.records())))
+        return web.Response(text=self._stats_cache[1], content_type="application/json")
 
     async def api_records(self, request):
         return web.json_response(self.records())
@@ -2436,6 +2890,8 @@ class Server:
             f"today so far: {self.store.today()}")
         log("settings: " + ", ".join(f"{k}={v}" for k, v in eff.items()) + changed)
         log(self.public.describe())
+        if self.store.pauses.since is not None:
+            log(f"recording is still PAUSED (since {self._paused_since()}) - press Resume on the web page")
         if self.model.trained:
             m = self.model.meta
             log(f"personal model loaded (trained {m.get('trained_at')}, accuracy {m.get('accuracy')}), "

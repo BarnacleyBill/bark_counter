@@ -15,7 +15,7 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
 
 ## The web pages
 
-- **Internal page** (`app/web/index.html`), served by the container on port 8080. It has today's count, past days, an hour-by-day heatmap, labels, audio clips, CSV downloads and a settings panel. It has no login, so keep it on your own network, behind a reverse proxy.
+- **Internal page** (`app/web/index.html`), served by the container on port 8080. It opens on a Stats tab (today against a typical day, all-time numbers, records, charts, heat maps, top tens and a record log). Other tabs have past days, labels, audio clips, the personal model and a settings panel. **Pause recording** in the header stops counting and saving until you press Resume, even across restarts. Paused time counts as the mic being off, and days paused for more than an hour are left out of the averages. It has no login, so keep it on your own network, behind a reverse proxy.
 - **Public page** (`app/web/public.html`). A read-only copy that the server uploads to a Cloudflare R2 bucket together with a small `data.json`. Nothing at home is reachable from outside. It shows:
   - today's count, the HI-SCORES board (most in a minute, hour and day, and the longest quiet stretch) and the last 30 days
   - an Achievements section: Halo-style medals for bark chains and sprees (counted today and all time) and one-time badges (difficulty tiers, quiet, night, records and lifetime), with an "Achievement unlocked" popup and a live medal feed under the barking banner

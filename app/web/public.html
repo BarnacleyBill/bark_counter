@@ -758,6 +758,9 @@ function renderTiles(d, stale, age) {
   } else if (d.mic.state === "silent") {
     ic = "&#9650;"; color = "var(--warning)"; text = "Mic hearing no sound";
     sub = "Connected, but no sound is coming in";
+  } else if (d.mic.state === "paused") {
+    ic = "&#10074;&#10074;"; color = "var(--warning)"; text = "Paused";
+    sub = "Counting is paused for now";
   } else {
     ic = "&#10005;"; color = "var(--critical)"; text = "Mic offline";
     sub = d.mic.last_heard ? "Last heard " + ago(Math.max(0, (t - new Date(d.mic.last_heard)) / 1000)) : "";
@@ -845,6 +848,7 @@ function renderRecords(d, stale) {
     else if (qNew) { note = `NEW RECORD! (was ${fmtDur(prevQ)})`; cls = "red blink"; }
     else if (nowSecs !== null) note = `Quiet now: ${fmtDur(nowSecs)}`;
     else if (d.mic.state === "silent") note = "Now: mic hearing no sound";
+    else if (d.mic.state === "paused") note = "Now: paused";
     else note = "Now: mic offline";
     quiet = tileHtml("LONGEST QUIET", "moon", "#6da7ec", fmtDur(q.seconds), when, pct,
       qNew ? "var(--critical)" : "var(--good)", note, cls, qNew);
@@ -1000,6 +1004,7 @@ function setTab(kind, title) {
 function downText(d, stale) {
   if (stale) return "Counter offline";
   if (d.mic.state === "listening") return null;
+  if (d.mic.state === "paused") return "Paused";
   return d.mic.state === "silent" ? "Mic hearing no sound" : "Mic offline";
 }
 

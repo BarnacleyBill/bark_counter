@@ -38,7 +38,7 @@
   }
   main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
   header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-  h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  h1 { white-space: nowrap; font-size: 20px; font-weight: 600; margin: 0; }
   h2 { font-size: 14px; font-weight: 600; margin: 0; color: var(--text-primary); }
   .muted { color: var(--text-muted); }
   .secondary { color: var(--text-secondary); }
@@ -111,11 +111,11 @@
 
   /* heatmap */
   .heat { display: grid; grid-template-columns: 74px repeat(24, 1fr); gap: 2px; align-items: center; }
-  .heat .hlabel { font-size: 11px; color: var(--text-muted); text-align: left; }
+  .heat .hlabel { white-space: nowrap; font-size: 11px; color: var(--text-muted); text-align: left; }
   .heat .dlabel { font-size: 11px; color: var(--text-secondary); white-space: nowrap; cursor: pointer; }
   .heat .dlabel.selected { color: var(--text-primary); font-weight: 600; }
   .heat .cell { height: 14px; border-radius: 2px; background: var(--surface-2); cursor: pointer; }
-  .legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-muted); margin-top: 10px; }
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: var(--text-muted); margin-top: 10px; }
   .legend .sw { width: 18px; height: 10px; border-radius: 2px; }
 
   details.near { margin-top: 14px; }
@@ -150,31 +150,81 @@
   .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
   .switch input:disabled + span { opacity: .4; }
 
-  /* high scores */
-  .records { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .rec { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; cursor: pointer; background: none; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; }
-  .rec:hover { border-color: var(--series-1); }
-  .rec.empty { cursor: default; }
-  .rec.empty:hover { border-color: var(--border); }
+  /* header, pause, tabs */
+  .hright { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  .pausebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    border: 1px solid var(--warning); background: #2b2412; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+  .pausebar button { background: var(--warning); border-color: var(--warning); color: #1a1a19; font-weight: 600; }
+  [hidden] { display: none !important; }
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tabs button { background: var(--surface-2); border: 2px solid #55544e; border-radius: 10px; color: var(--text-primary); padding: 12px 14px; text-align: center; }
+  .tabs button b { display: block; font-size: 17px; font-weight: 650; }
+  .tabs button span { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .tabs button:hover { border-color: var(--series-1); }
+  .tabs button[aria-selected=true] { background: #1f5fae; border-color: var(--series-1-selected); }
+  .tabs button[aria-selected=true] span { color: #e3eefc; }
+
+  /* stats */
+  .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 18px 16px; }
+  .nums .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .nums .big { font-size: 22px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .nums .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .card-head + .nums + .chart { margin-top: 18px; }
+  .records { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .rec { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: none; color: inherit; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; }
   .rec .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
-  .rec .big { font-size: 26px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .rec .big { font-size: 24px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .rec .sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
-  .rec .now { font-size: 12px; color: var(--text-secondary); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .rec .now { font-size: 12px; color: var(--text-secondary); margin-top: auto; padding-top: 10px; width: 100%; }
+  .rec .track { height: 4px; border-radius: 2px; background: var(--surface-2); margin-top: 5px; overflow: hidden; }
+  .rec .track div { height: 100%; background: var(--series-1); border-radius: 2px; }
   .rec .live { color: var(--good); }
-  .rec-note { font-size: 12px; margin-top: 12px; }
+  .note { font-size: 12px; color: var(--text-muted); margin-top: 12px; }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .cols > .card { margin-bottom: 0; }
+  .cols { margin-bottom: 16px; }
+  .cols h3, .lists h3 { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+  .cols4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; }
+  .cols4 h3 { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+  .cols4 p { font-size: 12px; color: var(--text-muted); margin: 0 0 8px; }
+  .lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 28px; }
+  .lists td:last-child, .lists th:last-child { padding-right: 0; }
+  .lists .barcell { width: 28%; }
+  .lists .barcell span { display: block; height: 8px; border-radius: 2px; background: var(--series-1); }
+  .lists td, .log td { white-space: normal; }
+  a.day { color: inherit; text-decoration: underline; text-decoration-color: #55544e; text-underline-offset: 3px; cursor: pointer; }
+  a.day:hover { text-decoration-color: var(--series-1); }
+  .seg button { padding: 4px 10px; font-size: 12px; }
+  .seg button.on { border-color: var(--series-1); color: var(--series-1-selected); background: #17304f; }
+  .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .keys { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+  .keys i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .keys i.box { height: 10px; }
+  .off { background: repeating-linear-gradient(135deg, #3b3a36 0 2px, transparent 2px 5px) !important; }
+  .cal { display: grid; grid-auto-flow: column; grid-template-rows: 14px repeat(7, 16px); gap: 3px; justify-content: start; overflow-x: auto; padding-bottom: 4px; }
+  .cal .c { width: 16px; height: 16px; border-radius: 3px; background: var(--surface-2); cursor: pointer; position: relative; }
+  .cal .c.mark::after { content: ""; position: absolute; inset: 0; border-radius: 3px; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #1a1a19; }
+  .cal .m, .cal .w { font-size: 11px; color: var(--text-muted); line-height: 14px; white-space: nowrap; width: 16px; overflow: visible; }
+  .cal .w { width: 32px; line-height: 16px; }
 
   footer { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; color: var(--text-muted); font-size: 12px; }
   footer a { color: var(--text-secondary); }
 
   @media (max-width: 820px) {
     .tiles { grid-template-columns: repeat(2, 1fr); }
-    .records { grid-template-columns: repeat(2, 1fr); }
+    .cols, .cols4, .lists { grid-template-columns: minmax(0, 1fr); }
     .tile .hero { font-size: 38px; }
   }
   @media (max-width: 520px) {
     main { padding: 14px 10px 30px; }
+    .records, .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rec { padding: 10px; }
+    .tabs { gap: 8px; }
+    .tabs button { padding: 10px 4px; }
+    .tabs button b { font-size: 14px; }
+    .tabs button span { font-size: 11px; }
     td, th { padding: 6px 5px; font-size: 13px; }
-    .heat { grid-template-columns: 54px repeat(24, 1fr); gap: 1px; }
+    .heat { grid-template-columns: 54px repeat(24, minmax(0, 1fr)); gap: 1px; }
     .heat .cell { height: 11px; }
     .heat .dlabel { font-size: 10px; }
   }
@@ -184,8 +234,15 @@
 <main>
   <header>
     <h1>Bark Counter</h1>
-    <span class="muted" id="clock"></span>
+    <div class="hright">
+      <span class="muted" id="clock"></span>
+      <button id="p-pause" title="Stop recording and counting until you press Resume" hidden>Pause recording</button>
+    </div>
   </header>
+  <div class="pausebar" id="p-bar" hidden>
+    <span id="p-text"></span>
+    <button id="p-resume">Resume recording</button>
+  </div>
 
   <section class="tiles">
     <div class="card tile">
@@ -214,15 +271,15 @@
     </div>
   </section>
 
-  <section class="card" id="records">
-    <div class="card-head">
-      <h2>High scores</h2>
-      <span class="muted">Click one to open that day</span>
-    </div>
-    <div class="records" id="r-grid"></div>
-    <div class="muted rec-note" id="r-note"></div>
-  </section>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="stats"><b>Stats</b><span>Records and charts</span></button>
+    <button role="tab" data-tab="days"><b>Days and clips</b><span>Listen, mark Bark / Not a bark</span></button>
+    <button role="tab" data-tab="setup"><b>Settings</b><span>Sensitivity and personal model</span></button>
+  </nav>
 
+  <div id="tab-stats" hidden><p class="muted">Loading...</p></div>
+
+  <div id="tab-days" hidden>
   <section class="card">
     <div class="card-head">
       <h2>Last 30 days</h2>
@@ -269,15 +326,9 @@
     </details>
   </section>
 
-  <section class="card">
-    <div class="card-head">
-      <h2>Last 4 weeks by hour</h2>
-      <span class="muted">Click a row to open that day</span>
-    </div>
-    <div class="heat" id="c-heat"></div>
-    <div class="legend" id="c-heat-legend"></div>
-  </section>
+  </div>
 
+  <div id="tab-setup" hidden>
   <section class="card" id="model">
     <div class="card-head">
       <h2>Personal model</h2>
@@ -304,6 +355,7 @@
       <span class="msg" id="s-msg"></span>
     </div>
   </section>
+  </div>
 
   <footer>
     <span>Download:</span>
@@ -317,7 +369,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { status: null, selected: null, days: [], day: null, heat: [], changeKey: undefined, today: null, tz: null, settings: null, model: null, records: null };
+const state = { status: null, selected: null, days: [], day: null, stats: null, tab: null, range: 30, logAll: false, changeKey: undefined, today: null, tz: null, settings: null, model: null };
 
 // ---------- helpers
 async function getJSON(url) {
@@ -350,7 +402,7 @@ function hourLabel(h) {
 function niceMax(v) {
   if (v <= 4) return 4;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  for (const m of [1, 1.2, 1.6, 2, 3, 4, 6, 8, 10]) if (m * p >= v) return m * p;
   return 10 * p;
 }
 
@@ -372,8 +424,8 @@ function barChart(el, values, opts) {
   const W = Math.max(280, el.clientWidth), H = opts.height || 170;
   const m = { l: 34, r: 6, t: 8, b: 22 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
-  const ymax = niceMax(Math.max(1, ...values));
-  const n = values.length, slot = pw / n, bw = Math.max(1, slot - 2);
+  const ymax = niceMax(Math.max(1, ...values, ...(opts.line || []).filter((v) => v !== null)));
+  const n = values.length, slot = pw / n, bw = Math.min(opts.maxBar || 1e9, Math.max(1, slot - 2));
   let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${opts.label}">`;
   s += `<g class="axis">`;
   for (const f of [0, 0.5, 1]) {
@@ -383,18 +435,26 @@ function barChart(el, values, opts) {
   }
   values.forEach((_, i) => {
     const lab = opts.xLabel(i);
-    if (lab) s += `<text x="${m.l + i * slot + slot / 2}" y="${H - 6}" text-anchor="middle">${lab}</text>`;
+    if (lab) s += `<text x="${i === n - 1 && slot < 30 ? W - m.r : m.l + i * slot + slot / 2}" y="${H - 6}" text-anchor="${i === n - 1 && slot < 30 ? "end" : "middle"}">${lab}</text>`;
   });
   s += `</g>`;
   values.forEach((v, i) => {
-    const x = m.l + i * slot + 1;
+    const x = m.l + i * slot + (slot - bw) / 2;
     if (v > 0) {
       const h = Math.max(2, (v / ymax) * ph), y = m.t + ph - h, r = Math.min(4, bw / 2, h);
       const cls = "bar" + (opts.selected === i ? " selected" : "");
       s += `<path class="${cls}" d="M${x},${m.t + ph} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${m.t + ph} Z"/>`;
     }
-    s += `<rect class="hit" data-i="${i}" x="${m.l + i * slot}" y="${m.t}" width="${slot}" height="${ph}"/>`;
   });
+  if (opts.line) {
+    let d = "", pen = false;
+    opts.line.forEach((v, i) => {
+      if (v === null) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${(m.l + i * slot + slot / 2).toFixed(1)},${(m.t + ph - (v / ymax) * ph).toFixed(1)}`; pen = true;
+    });
+    s += `<path class="line" stroke="var(--text-primary)" d="${d}"/>`;
+  }
+  values.forEach((v, i) => { s += `<rect class="hit" data-i="${i}" x="${m.l + i * slot}" y="${m.t}" width="${slot}" height="${ph}"/>`; });
   s += `</svg>`;
   el.innerHTML = s;
   el.querySelectorAll(".hit").forEach((r) => {
@@ -403,6 +463,34 @@ function barChart(el, values, opts) {
     r.addEventListener("mouseleave", hideTip);
     if (opts.onClick) r.addEventListener("click", () => { hideTip(); opts.onClick(i); });
   });
+}
+
+// ---------- line chart: series = [{ values (null = no point), color, dash }], hover shows opts.tooltip(i)
+function lineChart(el, series, opts) {
+  const W = Math.max(280, el.clientWidth), H = opts.height || 190;
+  const m = { l: 34, r: 10, t: 8, b: 22 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const n = opts.n, ymax = niceMax(Math.max(1, ...series.flatMap((r) => r.values.filter((v) => v !== null))));
+  const X = (i) => m.l + (n < 2 ? 0 : (i / (n - 1)) * pw), Y = (v) => m.t + ph - (v / ymax) * ph;
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${opts.label}"><g class="axis">`;
+  for (const f of [0, 0.5, 1]) s += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${Y(f * ymax)}" y2="${Y(f * ymax)}"/><text x="${m.l - 6}" y="${Y(f * ymax) + 4}" text-anchor="end">${+(f * ymax).toFixed(1)}</text>`;
+  for (let i = 0; i < n; i++) { const l = opts.xLabel(i); if (l) s += `<text x="${X(i)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${l}</text>`; }
+  s += `</g>`;
+  for (const r of series) {
+    const pts = r.values.map((v, i) => [i, v]).filter((q) => q[1] !== null);
+    if (r.lastX !== undefined && pts.length) pts[pts.length - 1][0] = r.lastX;   // the hour still going on ends now
+    s += `<path class="line" stroke="${r.color}" d="${pts.map(([i, v], k) => `${k ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}"/>`;
+    if (r.dot && pts.length) { const [i, v] = pts[pts.length - 1]; s += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="${r.color}" stroke="var(--surface-1)" stroke-width="2"/>`; }
+  }
+  s += `<line class="cross gridline" y1="${m.t}" y2="${m.t + ph}" style="stroke:var(--text-muted);display:none"/><rect class="hit" x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" style="cursor:default"/></svg>`;
+  el.innerHTML = s;
+  const hit = el.querySelector(".hit"), cross = el.querySelector(".cross"), svg = el.querySelector("svg");
+  hit.addEventListener("mousemove", (ev) => {
+    const b = svg.getBoundingClientRect(), x = ((ev.clientX - b.left) / b.width) * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round(((x - m.l) / pw) * (n - 1))));
+    cross.style.display = ""; cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i));
+    showTip(opts.tooltip(i), ev);
+  });
+  hit.addEventListener("mouseleave", () => { hideTip(); cross.style.display = "none"; });
 }
 
 // ---------- renderers
@@ -437,11 +525,21 @@ function renderStatus() {
     $("t-avg-sub").textContent = `${rel} · from ${plural(s.avg7_days, "day")}`;
   }
 
+  $("p-pause").hidden = !!s.paused_since;
+  $("p-bar").hidden = !s.paused_since;
+  if (s.paused_since) {
+    const pd = isoToDay(s.paused_since);
+    $("p-text").innerHTML = `<b>Recording is paused</b> since ${pd === s.today_date ? "" : fmtDay(pd, { month: "short", day: "numeric" }) + ", "}${fmtTime(s.paused_since)} (${fmtDur((new Date(s.now) - new Date(s.paused_since)) / 1000)}). Nothing is counted or saved until you resume.`;
+  }
+
   const mic = s.mic, el = $("t-mic");
   let icon, color, text, micSub = "";
   if (mic.connected && mic.test) {
     icon = "&#9680;"; color = "var(--warning)"; text = "Self-test running";
     micSub = "Test audio from inside the container, not counted";
+  } else if (s.paused_since) {
+    icon = "&#10074;&#10074;"; color = "var(--warning)"; text = "Paused";
+    micSub = mic.connected ? "Mic is connected, but its sound is being ignored" : "Mic is offline too";
   } else if (mic.connected && mic.level_db !== null && mic.level_db <= -100) {
     // a working mic always picks up some room noise; dead silence means a wire is off
     icon = "&#9650;"; color = "var(--warning)"; text = "No sound from mic";
@@ -591,39 +689,7 @@ function togglePlay(id, clip) {
   if (b) { b.textContent = "Stop"; b.classList.add("playing"); }
 }
 
-function renderHeat() {
-  const rows = [...state.heat].reverse();   // newest on top
-  // fixed steps of 50 barks an hour, so a color always means the same thing: 1-50 ... 351-400, 400+
-  const level = (v) => (v <= 0 ? 0 : Math.min(9, Math.ceil(v / 50)));
-  let h = `<div></div>`;
-  for (let i = 0; i < 24; i++) h += `<div class="hlabel">${i % 6 === 0 ? hourLabel(i) : ""}</div>`;
-  for (const r of rows) {
-    const selected = r.date === state.selected ? " selected" : "";
-    h += `<div class="dlabel${selected}" data-date="${r.date}">${fmtDay(r.date, { weekday: "short", month: "numeric", day: "numeric" })}</div>`;
-    r.hours.forEach((v, i) => {
-      const lv = level(v);
-      const bg = lv ? `background:var(--heat-${lv})` : "";
-      h += `<div class="cell" style="${bg}" data-date="${r.date}" data-h="${i}" data-v="${v}"></div>`;
-    });
-  }
-  const el = $("c-heat");
-  el.innerHTML = h;
-  el.querySelectorAll(".cell").forEach((c) => {
-    c.addEventListener("mousemove", (ev) => showTip(`${fmtDay(c.dataset.date, { weekday: "short", month: "short", day: "numeric" })}, ${hourLabel(+c.dataset.h)} - ${hourLabel((+c.dataset.h + 1) % 24)}<br><b>${plural(+c.dataset.v, "bark")}</b>`, ev));
-    c.addEventListener("mouseleave", hideTip);
-    c.addEventListener("click", () => { hideTip(); selectDay(c.dataset.date); });
-  });
-  el.querySelectorAll(".dlabel").forEach((c) => c.addEventListener("click", () => selectDay(c.dataset.date)));
-
-  let lg = `<span>Barks per hour:</span><span class="sw" style="background:var(--surface-2)" title="0"></span><span>0</span><span style="width:6px"></span><span>1</span>`;
-  for (let i = 1; i <= 9; i++) {
-    const t = i === 9 ? "over 400" : `${(i - 1) * 50 + 1}-${i * 50}`;
-    lg += `<span class="sw" style="background:var(--heat-${i})" title="${t}"></span>`;
-  }
-  $("c-heat-legend").innerHTML = lg + `<span>400+</span><span style="margin-left:6px">(steps of 50)</span>`;
-}
-
-// ---------- high scores
+// ---------- stats tab
 function fmtDur(sec) {
   sec = Math.max(0, Math.round(sec));
   if (sec < 60) return sec + " s";
@@ -640,56 +706,188 @@ function fmtRange(a, b) {
   if (isoToDay(a) === isoToDay(b)) return `${fmtShortDay(a)}, ${fmtTime(a)} – ${fmtTime(b)}`;
   return `${fmtShortDay(a)} ${fmtTime(a)} – ${fmtShortDay(b)} ${fmtTime(b)}`;
 }
-function renderRecords() {
-  const r = state.records, s = state.status;
-  if (!r || !s) return;
-  const now = new Date(s.now);
-  const tile = (label, big, sub, day, extra = "") =>
-    `<button class="rec${day ? "" : " empty"}" ${day ? `data-day="${day}"` : "disabled"}>
-       <div class="label">${label}</div><div class="big">${big}</div><div class="sub">${sub}</div>${extra}</button>`;
+const n0 = (v) => Math.round(v).toLocaleString();
+const n1 = (v) => (v === null || v === undefined ? "-" : (+v).toLocaleString(undefined, { maximumFractionDigits: 1 }));
+const dayLink = (d, opts = { weekday: "short", month: "short", day: "numeric" }) => `<a class="day" data-day="${d}">${fmtDay(d, opts)}</a>`;
+const hourRange = (h) => `${hourLabel(h)} - ${hourLabel((h + 1) % 24)}`;
+const fmtLen = (sec) => (sec < 60 ? `${+(+sec).toFixed(1)} s` : fmtDur(sec));
+const heatLevel = (v, step = 50) => (v <= 0 ? 0 : Math.min(9, Math.ceil(v / step)));   // fixed steps: 50 for hours, 100 for days
+const heatBg = (lv) => (lv ? `background:var(--heat-${lv})` : "");
+const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const clock12 = (hm) => { if (!hm) return "-"; const [h, m] = hm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const num = (label, big, sub = "") => `<div><div class="label">${label}</div><div class="big">${big}</div><div class="sub">${sub}</div></div>`;
+const card = (title, hint, body) => `<section class="card"><div class="card-head"><h2>${title}</h2><span class="muted">${hint}</span></div>${body}</section>`;
 
-  const minute = r.minute
-    ? tile("Most in a minute", r.minute.value, `${fmtShortDay(r.minute.start)}, ${fmtTime(r.minute.start)}`, isoToDay(r.minute.start))
-    : tile("Most in a minute", "-", "No barks yet", null);
-  const hour = r.hour
-    ? tile("Most in an hour", r.hour.value, fmtRange(r.hour.start, r.hour.end), isoToDay(r.hour.start))
-    : tile("Most in an hour", "-", "No barks yet", null);
-  const day = r.day
-    ? tile("Most in a day", r.day.value, fmtDay(r.day.date, { weekday: "short", month: "short", day: "numeric" }) + (r.day.date === s.today_date ? " (today)" : ""), r.day.date)
-    : tile("Most in a day", "-", "No barks yet", null);
+function renderStats() {
+  const S = state.stats, box = $("tab-stats");
+  if (!S || state.tab !== "stats") return;
+  if (S.empty) { box.innerHTML = `<section class="card"><p class="muted">No barks recorded yet. Stats start with the first one.</p></section>`; return; }
+  const T = S.today, A = S.all, W = S.week, M = S.mic;
+  const scrolls = [...box.querySelectorAll(".table-wrap, .cal")].map((e) => [e.scrollLeft, e.scrollTop]);
 
-  // quiet: the record, unless the stretch going on right now has beaten it
-  let q = r.quiet ? { ...r.quiet } : null;
-  const nowSecs = s.quiet_since ? (now - new Date(s.quiet_since)) / 1000 : null;
-  if (q && q.ongoing) {
-    if (nowSecs !== null) q.seconds = (now - new Date(q.start)) / 1000;
-    else q.ongoing = false;   // the mic stopped listening since the records were fetched
+  // ---- today
+  const vs = T.typical_now === null ? "" : (() => { const d = Math.round(T.barks - T.typical_now); return d === 0 ? "Right on typical for this time" : `${n0(Math.abs(d))} ${d > 0 ? "above" : "below"} typical for this time`; })();
+  let weekSub = "Not enough history to compare";
+  if (W.prev7 !== null) {
+    const p = W.prev7 ? Math.round(((W.last7 - W.prev7) / W.prev7) * 100) : null;
+    weekSub = p === null ? "None in the 7 days before" : p === 0 ? "Same as the 7 days before" : `${Math.abs(p)}% ${p > 0 ? "more" : "fewer"} than the 7 before (${n0(W.prev7)})`;
   }
-  if (nowSecs !== null && (!q || nowSecs > q.seconds)) {
-    q = { seconds: nowSecs, start: s.quiet_since, end: s.now, ongoing: true, start_kind: "bark" };
+  if (W.paused7 > 3600) weekSub += ` · paused ${fmtDur(W.paused7)} of it`;
+  const today = card("Today so far", T.typical_days ? `Typical = average of the last ${plural(T.typical_days, "day")}` : "", `<div class="nums">
+    ${num("Barks", n0(T.barks), vs)}
+    ${num("On track for", T.projected === null ? "-" : n0(T.projected), T.typical_day === null ? "" : `If the rest is typical. Usual day: ${n0(T.typical_day)}`)}
+    ${num("Rank", `#${T.rank} <span class="secondary" style="font-size:14px">of ${T.of}</span>`, "Busiest days, today included")}
+    ${num("Time spent barking", fmtLen(T.barking_secs), A.barking_secs_day === null ? "" : `Usual day: ${fmtLen(Math.round(A.barking_secs_day))}`)}
+    ${num("Sessions", T.sessions, A.sessions_day === null ? "" : `Usual day: ${n1(A.sessions_day)}`)}
+    ${num("Spells", T.spells, A.spells_day === null ? "" : `Usual day: ${n1(A.spells_day)}`)}
+    ${num("Busiest hour", T.peak_hour === null ? "-" : hourRange(T.peak_hour), T.peak_hour === null ? "No barks yet" : plural(T.peak_hour_barks, "bark"))}
+    ${num("First bark", T.first ? fmtTime(T.first) : "-", T.first ? "Since midnight" : "No barks yet")}
+  </div>
+  ${S.curve.typical ? `<div style="margin-top:18px"><div class="keys"><span><i style="background:var(--series-1)"></i>Today</span><span><i style="background:var(--text-muted)"></i>Typical day</span><span class="muted">Running total through the day</span></div><div class="chart" id="g-curve"></div></div>` : ""}`);
+
+  // ---- all time
+  const st = S.streaks, run = (r) => (r && r.current ? r.current.days : 0);
+  const all = card("All time", `Since ${fmtDay(A.since, { month: "long", day: "numeric", year: "numeric" })}`, `<div class="nums">
+    ${num("Barks", n0(A.barks), `Over ${plural(A.days, "day")}`)}
+    ${num("Average day", n1(A.avg), A.median === null ? "" : `Middle day: ${n0(A.median)}`)}
+    ${num("Last 7 days", n0(W.last7), weekSub)}
+    ${num("Per hour listened", n1(A.per_hour), "Average, day and night")}
+    ${num("Time spent barking", fmtDur(A.barking_secs), `${n1(A.barks_spell)} barks per spell`)}
+    ${num("Usual session", A.session_secs === null ? "-" : fmtLen(A.session_secs), `${n1(A.barks_session)} barks on average`)}
+    ${num("Hours with barking", n1(A.hours_day), A.quiet_hours === null ? "" : `Per day. ${n1(A.quiet_hours)}% of hours have none`)}
+    ${num("Usual first bark", clock12(A.first_bark), "Counting from 5 AM")}
+    ${num("Usual last bark", clock12(A.last_bark), "Before midnight")}
+    ${num("Busy streak", plural(run(st && st.busy), "day"), "Days above his 30-day average")}
+    ${num("Quiet-day streak", plural(run(st && st.quiet), "day"), `Days under ${st ? st.quiet_under : 50} barks`)}
+    ${num("Last record fell", A.days_since_record === null ? "-" : A.days_since_record === 0 ? "Today" : plural(A.days_since_record, "day") + " ago", `${n0(A.howls)} howls all time`)}
+  </div>
+  <div class="note">A <b>spell</b> is one burst of barking, logged as one event. A <b>session</b> is barking with less than 5 minutes between one bark and the next.</div>`);
+
+  // ---- records
+  const val = (r, v) => r.kind === "dur" ? fmtLen(v) : r.kind === "days" ? plural(v, "day") : r.kind === "of24" ? `${v} of 24` : n0(v);
+  const recTile = (r) => {
+    let when = r.start && r.end ? fmtRange(r.start, r.end) : r.start ? `${fmtShortDay(r.start)}, ${fmtTime(r.start)}` : r.day ? fmtDay(r.day, { weekday: "short", month: "short", day: "numeric" }) : "";
+    const [k, x] = (r.note || "").split(":");
+    if (k === "hour") when += `, ${hourRange(+x)}`;
+    if (k === "barks") when += ` · ${plural(+x, "bark")}`;
+    if (k === "week") when = `Week of ${fmtDay(r.day, { month: "short", day: "numeric" })}`;
+    if (k === "streak") when = `${fmtDay(r.day, { month: "short", day: "numeric" })} – ${fmtDay(x, { month: "short", day: "numeric" })}`;
+    if (k === "ongoing") when = `Since ${fmtShortDay(r.start)}, ${fmtTime(r.start)} · <span class="live">going on now</span>`;
+    const word = k === "week" ? "This week" : r.kind === "days" || k === "now" || k === "ongoing" ? "Now" : "Today";
+    const bar = r.today === null ? "" : `<div class="now">${word}: ${val(r, r.today)}<div class="track"><div style="width:${Math.min(100, (r.today / r.value) * 100).toFixed(1)}%"></div></div></div>`;
+    return `<button class="rec" data-day="${r.day}"><div class="label">${r.label}</div><div class="big">${val(r, r.value)}</div><div class="sub">${when}</div>${bar}</button>`;
+  };
+  const recs = card("Records", "Bars show today against the record. Click one to open that day.", `<div class="records">${S.records.map(recTile).join("")}</div>
+    <div class="note">Quiet stretches only count time the mic was listening. Paused and offline time never counts as quiet.</div>`);
+
+  // ---- charts
+  const seg = [[30, "30 days"], [90, "90 days"], [0, "All"]].map(([v, l]) => `<button data-range="${v}" class="${state.range === v ? "on" : ""}">${l}</button>`).join(" ");
+  const legend = (step) => `<div class="legend"><span>Barks:</span><span class="sw" style="background:var(--surface-2)"></span><span>0</span><span style="width:6px"></span><span>1</span>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<span class="sw" style="background:var(--heat-${i})" title="${i === 9 ? `over ${step * 8}` : `${(i - 1) * step + 1}-${i * step}`}"></span>`).join("")}<span>${step * 8}+</span><span style="margin-left:6px">(steps of ${step})</span>`;
+  const offKey = `<span class="sw off" style="margin-left:12px"></span><span>mic off or paused</span>`;
+  const perDay = `<section class="card"><div class="card-head"><h2>Barks per day</h2><div class="seg">${seg}</div></div>
+    <div class="keys"><span><i class="box" style="background:var(--series-1)"></i>Barks</span><span><i style="background:var(--text-primary)"></i>7-day average</span></div><div class="chart" id="g-days"></div></section>`;
+  const cal = card("Calendar", "Outlined days are when a record fell. Click a day to open it.", `<div class="cal" id="g-cal"></div>${legend(100)}</div>`);
+  const rhythm = `<div class="cols"><section class="card"><h3>Usual day</h3><div class="muted" style="font-size:12px;margin-bottom:8px">Average barks in each hour</div>
+      <div class="keys"><span><i style="background:var(--series-1)"></i>${S.schedule ? `Last ${plural(S.schedule.recent_days, "day")}` : "Recent"}</span><span><i style="background:var(--text-muted)"></i>All time</span></div><div class="chart" id="g-sched"></div></section>
+    <section class="card"><h3>By day of the week</h3><div class="muted" style="font-size:12px;margin-bottom:8px">Average barks per day</div><div class="chart" id="g-week"></div></section></div>`;
+  const wmax = Math.max(1, ...S.week_hours.flat().filter((v) => v !== null));
+  const wk = card("Usual week, hour by hour", "Average barks in that hour", `<div class="heat" id="g-wh"></div>
+    <div class="legend"><span>0</span><span class="sw" style="background:var(--surface-2)"></span>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<span class="sw" style="background:var(--heat-${i})"></span>`).join("")}<span>${n1(wmax)} an hour</span></div>`);
+  const four = card("Last 4 weeks, hour by hour", "Click a row to open that day", `<div class="heat" id="g-heat"></div>${legend(50)}${offKey}</div>`);
+  const hist = card("How it breaks down", "", `<div class="cols4">
+    <div><h3>Size of a spell</h3><p>Barks in one burst</p><div class="chart" id="g-h1"></div></div>
+    <div><h3>Length of a session</h3><p>From first bark to last, in minutes</p><div class="chart" id="g-h2"></div></div>
+    <div><h3>Quiet between barks</h3><p>Breaks of 5 minutes or more, by length</p><div class="chart" id="g-h3"></div></div>
+    <div><h3>Size of a day</h3><p>How many days landed in each range</p><div class="chart" id="g-h4"></div></div></div>`);
+
+  // ---- top tens
+  const list = (title, head, rows, v, unit) => `<div><h3>${title}</h3>${rows.length ? `<table><thead><tr><th class="num" style="width:22px"></th><th>${head}</th><th class="num">${unit}</th><th class="barcell"></th></tr></thead><tbody>` +
+    rows.map((r, i) => `<tr><td class="num muted">${i + 1}</td><td>${r.when}</td><td class="num">${r.text}</td><td class="barcell"><span style="width:${((v(r) / v(rows[0])) * 100).toFixed(1)}%"></span></td></tr>`).join("") + `</tbody></table>` : `<p class="muted">Nothing yet.</p>`}</div>`;
+  const sd = { month: "short", day: "numeric" };
+  const startTime = (iso) => `${dayLink(isoToDay(iso), sd)}, ${fmtTime(iso)}`;
+  const tops = card("Top tens", "Click a date to open that day", `<div class="lists">
+    ${list("Busiest days", "Day", S.top.days.map((r) => ({ ...r, when: dayLink(r.day), text: n0(r.barks) })), (r) => r.barks, "Barks")}
+    ${list("Busiest hours", "Hour", S.top.hours.map((r) => ({ ...r, when: `${dayLink(r.day, sd)}, ${hourRange(r.hour)}`, text: n0(r.barks) })), (r) => r.barks, "Barks")}
+    ${list("Longest sessions", "Started", S.top.sessions.map((r) => ({ ...r, when: `${startTime(r.start)}<br><span class="muted" style="font-size:12px">${plural(r.barks, "bark")}</span>`, text: fmtLen(r.secs) })), (r) => r.secs, "Length")}
+    ${list("Longest quiet stretches", "Started", S.top.quiet.map((r) => ({ ...r, when: `${startTime(r.start)}<br><span class="muted" style="font-size:12px">${r.ongoing ? `<span style="color:var(--good)">going on now</span>` : `to ${fmtShortDay(r.end)}, ${fmtTime(r.end)}`}</span>`, text: fmtDur(r.secs) })), (r) => r.secs, "Length")}
+  </div>`);
+
+  // ---- months, record log, the counter
+  const months = card("By month", "Averages use finished days", `<div class="table-wrap" style="margin-top:0;border-top:0"><table><thead><tr><th>Month</th><th class="num">Barks</th><th class="num">Per day</th><th>Busiest day</th></tr></thead><tbody>${S.months.map((m) =>
+    `<tr><td>${fmtDay(m.month + "-01", { month: "short", year: "numeric" })}${m.current ? ` <span class="muted">so far</span>` : ""}</td><td class="num">${n0(m.total)}</td><td class="num">${m.avg === null ? "-" : n1(m.avg)}</td><td>${m.best ? `${dayLink(m.best.date, sd)}, ${n0(m.best.barks)}` : "-"}</td></tr>`).join("")}</tbody></table></div>`);
+  const NAMES = { minute: "Most in a minute", hour: "Most in any 60 minutes", day: "Most in a day", quiet: "Longest quiet stretch" };
+  const lv = (r, v) => (v === null ? "-" : r.record === "quiet" ? fmtDur(v) : n0(v));
+  const shown = state.logAll ? S.record_log : S.record_log.slice(0, 10);
+  const logCard = card("Record log", `${S.record_log.length} so far`, `<div class="table-wrap log" style="margin-top:0;border-top:0; max-height:none"><table><thead><tr><th>When</th><th>Record</th><th class="num">New</th><th class="num">Old</th><th class="num">Old one stood</th></tr></thead><tbody>${shown.map((r) =>
+    `<tr><td>${startTime(r.at)}</td><td>${NAMES[r.record]}${r.ongoing ? ` <span class="muted">(still going)</span>` : ""}</td><td class="num">${lv(r, r.value)}</td><td class="num">${lv(r, r.old)}</td><td class="num">${r.stood === null ? "-" : fmtDur(r.stood)}</td></tr>`).join("")}</tbody></table></div>
+    ${S.record_log.length > 10 ? `<button id="g-logall" style="margin-top:10px">${state.logAll ? "Show fewer" : `Show all ${S.record_log.length}`}</button>` : ""}`);
+  const counter = card("The counter itself", M.tracked_since ? `Since ${fmtShortDay(M.tracked_since)}` : "", `<div class="nums">
+    ${num("Time listening", M.listening_pct === null ? "-" : n1(M.listening_pct) + "%", `${fmtDur(M.listened_secs)} in all`)}
+    ${num("Time offline", M.offline_secs === null ? "-" : fmtDur(M.offline_secs), "Mic, Wi-Fi or server down")}
+    ${num("Time paused", fmtDur(M.paused_secs), plural(M.pauses, "pause"))}
+    ${num("Near misses", n0(M.near_misses), `Next to ${n0(M.events)} bark events`)}
+    ${num("Labels", n0(M.labelled), M.labelled ? `${n1(100 - (M.labelled_wrong / M.labelled) * 100)}% agreed with the counter` : "None yet")}
+  </div><div class="note">Days paused for more than an hour are left out of the daily averages.</div>`);
+
+  box.innerHTML = today + all + recs + perDay + cal + rhythm + wk + four + hist + tops + months + logCard + counter;
+
+  // ---- draw
+  if (S.curve.typical) {
+    const c = S.curve, a = [0, ...c.typical], b = [0, ...c.today];
+    lineChart($("g-curve"), [{ values: a, color: "var(--text-muted)" }, { values: b, color: "var(--series-1)", dot: true, lastX: c.now }], {
+      n: 25, label: "Running total today against a typical day", xLabel: (i) => (i % 6 === 0 ? hourLabel(i % 24) : ""),
+      tooltip: (i) => `${i === b.length - 1 ? "Now" : "By " + hourLabel(i % 24)}<br>${i < b.length ? `Today <b>${n0(b[i])}</b><br>` : ""}Typical${i === b.length - 1 ? ` by ${hourLabel(i % 24)}` : ""} <b>${n0(a[i])}</b>` });
   }
-  let nowLine;
-  if (nowSecs !== null) nowLine = `<div class="now">Now: quiet for ${fmtDur(nowSecs)}</div>`;
-  else if (s.mic.connected && !s.mic.test) nowLine = `<div class="now">Now: mic hearing no sound</div>`;
-  else nowLine = `<div class="now">Now: mic offline</div>`;
-  let quiet;
-  if (q) {
-    const when = q.ongoing ? `Since ${fmtShortDay(q.start)}, ${fmtTime(q.start)} · <span class="live">going on now</span>` : fmtRange(q.start, q.end);
-    quiet = tile("Longest quiet stretch", fmtDur(q.seconds), when, isoToDay(q.start), nowLine);
-  } else {
-    quiet = tile("Longest quiet stretch", "-", "Starts once the mic is listening", null, nowLine);
+  const D = S.days, off = (d) => (d.paused >= 60 ? `<br>paused ${fmtDur(d.paused)}` : "") + (d.off !== null && d.off - d.paused >= 900 ? `<br>mic offline ${fmtDur(d.off - d.paused)}` : "");
+  const dayTip = (d) => `${fmtDay(d.date, { weekday: "short", month: "short", day: "numeric" })}<br><b>${plural(d.barks, "bark")}</b>${d.sessions ? `<br>${plural(d.sessions, "session")}` : ""}${d.howls ? "<br>" + plural(d.howls, "howl") : ""}${off(d)}`;
+  const avgs = D.map((_, i) => { const w = D.slice(Math.max(0, i - 6), i + 1).filter((d) => d.paused <= 3600 && d.date !== state.today); return i < 6 || !w.length ? null : w.reduce((t, d) => t + d.barks, 0) / w.length; });
+  const from = state.range ? Math.max(0, D.length - state.range) : 0, V = D.slice(from), every = Math.max(1, Math.ceil(V.length / ($("g-days").clientWidth < 500 ? 5 : 9)));
+  barChart($("g-days"), V.map((d) => d.barks), { label: "Barks per day", height: 200, maxBar: 40, line: avgs.slice(from),
+    xLabel: (i) => ((V.length - 1 - i) % every === 0 ? fmtDay(V[i].date, { month: "numeric", day: "numeric" }) : ""),
+    tooltip: (i) => dayTip(V[i]) + (avgs[from + i] === null ? "" : `<br>7-day average ${n0(avgs[from + i])}`), onClick: (i) => openDay(V[i].date) });
+
+  const wdOf = (d) => (parseDay(d).getDay() + 6) % 7;
+  let ch = `<div class="w" style="grid-row:1"></div>` + WD.map((w, i) => `<div class="w">${i % 2 ? "" : w}</div>`).join(""), month = null;
+  for (let i = -wdOf(D[0].date); i < D.length; i += 7) {
+    const wkDays = [...Array(7)].map((_, k) => D[i + k] || null), f = wkDays.find(Boolean), mo = f.date.slice(0, 7);
+    ch += `<div class="m">${mo !== month ? fmtDay(f.date, { month: "short" }) : ""}</div>`; month = mo;
+    ch += wkDays.map((d) => (d ? `<div class="c${d.records.length ? " mark" : ""}" style="${heatBg(heatLevel(d.barks, 100))}" data-day="${d.date}" data-i="${D.indexOf(d)}"></div>` : `<div></div>`)).join("");
   }
-  const html = minute + hour + day + quiet;
-  if (html === renderRecords.last) return;   // only redraw when something visible changed
-  renderRecords.last = html;
-  $("r-grid").innerHTML = html;
-  $("r-grid").querySelectorAll("button[data-day]").forEach((b) => b.addEventListener("click", async () => {
-    await selectDay(b.dataset.day);
-    $("day").scrollIntoView({ behavior: "smooth", block: "start" });
-  }));
-  $("r-note").textContent = r.quiet_tracking_since
-    ? `Quiet stretches only count time the mic was actually listening, starting ${fmtShortDay(r.quiet_tracking_since)}. Barks marked "Not a bark" never count; near misses marked Bark do.`
-    : `Quiet stretches start counting once the mic is listening. Barks marked "Not a bark" never count; near misses marked Bark do.`;
+  $("g-cal").innerHTML = ch;
+  const hov = (sel, html) => box.querySelectorAll(sel).forEach((c) => { c.addEventListener("mousemove", (ev) => showTip(html(c), ev)); c.addEventListener("mouseleave", hideTip); });
+  hov("#g-cal .c", (c) => { const d = D[+c.dataset.i]; return dayTip(d) + (d.records.length ? `<br>Record: ${d.records.map((r) => NAMES[r].toLowerCase()).join(", ")}` : ""); });
+
+  if (S.schedule) lineChart($("g-sched"), [{ values: S.schedule.all, color: "var(--text-muted)" }, { values: S.schedule.recent, color: "var(--series-1)" }], {
+    n: 24, label: "Average barks by hour of day", xLabel: (i) => (i % 6 === 0 ? hourLabel(i) : ""),
+    tooltip: (i) => `${hourRange(i)}<br>Last ${plural(S.schedule.recent_days, "day")} <b>${n1(S.schedule.recent[i])}</b><br>All time <b>${n1(S.schedule.all[i])}</b>` });
+  else $("g-sched").innerHTML = `<p class="muted">Needs one finished day.</p>`;
+  barChart($("g-week"), S.weekday.map((w) => w.avg || 0), { label: "Average barks by day of the week", height: 212, maxBar: 44, xLabel: (i) => WD[i],
+    tooltip: (i) => `${WD[i]}<br><b>${n1(S.weekday[i].avg)}</b> on average<br>from ${plural(S.weekday[i].days, "day")}` });
+
+  const heatHead = `<div></div>` + [...Array(24)].map((_, i) => `<div class="hlabel">${i % 6 === 0 ? hourLabel(i) : ""}</div>`).join("");
+  $("g-wh").innerHTML = heatHead + S.week_hours.map((row, w) => `<div class="dlabel" style="cursor:default">${WD[w]}</div>` + row.map((v, h) => `<div class="cell" style="cursor:default;${heatBg(v ? Math.max(1, Math.ceil((v / wmax) * 9)) : 0)}" data-t="${WD[w]} ${hourRange(h)}|${v === null ? "no data" : n1(v) + " on average"}"></div>`).join("")).join("");
+  $("g-heat").innerHTML = heatHead + [...S.recent_hours].reverse().map((r) => `<div class="dlabel" data-day="${r.date}">${fmtDay(r.date, { weekday: "short", month: "numeric", day: "numeric" })}</div>` + r.hours.map((v, h) => {
+    const o = r.off[h];
+    return `<div class="cell${o && !v ? " off" : ""}" style="${heatBg(heatLevel(v))}" data-day="${r.date}" data-t="${fmtDay(r.date, { weekday: "short", month: "short", day: "numeric" })}, ${hourRange(h)}|${plural(v, "bark")}${o ? " (mic off or paused)" : ""}"></div>`;
+  }).join("")).join("");
+  hov(".cell[data-t]", (c) => { const [a, b] = c.dataset.t.split("|"); return `${a}<br><b>${b}</b>`; });
+
+  const bins = (id, B, unit, step) => {
+    const lab = (b) => (b.hi === null ? `${b.lo}+` : b.lo === b.hi ? `${b.lo}` : step ? `${b.lo}-${b.hi}` : b.lo === 0 ? `<${b.hi}` : `${b.lo}-${b.hi}`), tot = B.reduce((t, b) => t + b.count, 0);
+    barChart($(id), B.map((b) => b.count), { label: "Counts by " + unit, height: 150, maxBar: 44, xLabel: (i) => (B.length > 7 && $(id).clientWidth < 420 ? `${B[i].lo}${B[i].hi === null ? "+" : ""}` : lab(B[i]).replace("<", "&lt;")),
+      tooltip: (i) => `${lab(B[i]).replace("<", "under ")} ${unit}<br><b>${n0(B[i].count)}</b> (${tot ? Math.round((B[i].count / tot) * 100) : 0}%)` });
+  };
+  bins("g-h1", S.spell_sizes, "barks", true);
+  bins("g-h2", S.session_lengths, "minutes");
+  bins("g-h3", S.quiet_lengths, "minutes");
+  bins("g-h4", S.day_sizes, "barks", true);
+
+  box.querySelectorAll("[data-day]").forEach((e) => e.addEventListener("click", () => { hideTip(); openDay(e.dataset.day); }));
+  box.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("click", () => { state.range = +b.dataset.range; renderStats(); }));
+  if ($("g-logall")) $("g-logall").addEventListener("click", () => { state.logAll = !state.logAll; renderStats(); });
+  const again = box.querySelectorAll(".table-wrap, .cal");
+  if (scrolls.length === again.length) again.forEach((e, i) => { [e.scrollLeft, e.scrollTop] = scrolls[i]; });
+  else $("g-cal").scrollLeft = 1e6;   // first draw: newest weeks in view
 }
 
 // ---------- data loading
@@ -699,15 +897,34 @@ async function loadDay() {
   renderDay();
 }
 async function loadAll() {
-  const [days, heat, model, records] = await Promise.all([getJSON("api/days?n=30"), getJSON("api/heatmap?days=28"), getJSON("api/model"), getJSON("api/records")]);
-  state.days = days; state.heat = heat; state.model = model; state.records = records;
-  renderDays(); renderHeat(); renderModel(); renderRecords();
-  await loadDay();
+  const [days, model] = await Promise.all([getJSON("api/days?n=30"), getJSON("api/model")]);
+  state.days = days; state.model = model;
+  renderDays(); renderModel();
+  await Promise.all([loadDay(), state.tab === "stats" ? loadStats() : null]);
+}
+async function loadStats() {
+  state.stats = await getJSON("api/stats");
+  renderStats();
+}
+function showTab(tab) {
+  if (!["stats", "days", "setup"].includes(tab)) tab = "stats";
+  state.tab = tab;
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  for (const t of ["stats", "days", "setup"]) $("tab-" + t).hidden = t !== tab;
+  if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
+  // charts are drawn to fit, so redraw once the tab is visible
+  if (tab === "stats") loadStats().catch(() => {});
+  if (tab === "days") { renderDays(); if (state.day) renderDay(); }
+}
+async function openDay(day) {
+  showTab("days");
+  await selectDay(day);
+  $("day").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 async function selectDay(day) {
   if (!day || day > state.today) return;
   state.selected = day;
-  renderDays(); renderHeat();
+  renderDays();
   await loadDay();
 }
 async function postJSON(url, body) {
@@ -727,17 +944,13 @@ async function pollStatus(force) {
     const s = await getJSON("api/status");
     const rolled = state.today !== null && s.today_date !== state.today;
     const newEvent = state.changeKey !== undefined && s.change_key !== state.changeKey;
-    // the mic started or stopped listening: refresh the records' quiet stretch
-    const listenChanged = state.status && (state.status.quiet_since === null) !== (s.quiet_since === null);
     if (state.selected === null || (rolled && state.selected === state.today)) state.selected = s.today_date;
     state.today = s.today_date;
     state.tz = s.tz;
     state.status = s;
     state.changeKey = s.change_key;
     renderStatus();
-    renderRecords();
     if (rolled || newEvent || force) await loadAll();
-    else if (listenChanged) { state.records = await getJSON("api/records"); renderRecords(); }
   } catch (e) {
     $("t-mic").innerHTML = `<span class="icon" style="color:var(--critical)">&#10005;</span><span>Server unreachable</span>`;
     $("t-mic-sub").textContent = "Retrying...";
@@ -880,7 +1093,20 @@ $("m-use").addEventListener("change", async (ev) => {
   await pollStatus(true);
 });
 
+// ---------- pause
+async function setPaused(paused, btn) {
+  btn.disabled = true;
+  const label = btn.textContent;
+  try { await postJSON("api/pause", { paused }); await pollStatus(true); }
+  catch (e) { btn.textContent = "Failed - try again"; setTimeout(() => { btn.textContent = label; }, 4000); }
+  btn.disabled = false;
+}
+$("p-pause").addEventListener("click", (e) => setPaused(true, e.currentTarget));
+$("p-resume").addEventListener("click", (e) => setPaused(false, e.currentTarget));
+
 // ---------- wire up
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 $("d-prev").addEventListener("click", () => selectDay(addDays(state.selected, -1)));
 $("d-next").addEventListener("click", () => selectDay(addDays(state.selected, 1)));
 $("d-today").addEventListener("click", () => selectDay(state.today));
@@ -927,11 +1153,12 @@ $("d-confirm").addEventListener("click", async () => {
   await pollStatus(true);
 });
 let resizeTimer;
-window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderDays(); if (state.day) renderDay(); }, 150); });
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.tab === "stats") renderStats(); else if (state.tab === "days") { renderDays(); if (state.day) renderDay(); } }, 150); });
 
 (async () => {
   await pollStatus();
   await loadSettings();
+  showTab(location.hash.slice(1));
   await loadAll();
   setInterval(pollStatus, 2000);
   setInterval(loadAll, 60000);
