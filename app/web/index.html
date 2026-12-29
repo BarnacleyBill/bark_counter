@@ -156,7 +156,7 @@
     border: 1px solid var(--warning); background: #2b2412; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
   .pausebar button { background: var(--warning); border-color: var(--warning); color: #1a1a19; font-weight: 600; }
   [hidden] { display: none !important; }
-  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
   .tabs button { background: var(--surface-2); border: 2px solid #55544e; border-radius: 10px; color: var(--text-primary); padding: 12px 14px; text-align: center; }
   .tabs button b { display: block; font-size: 17px; font-weight: 650; }
   .tabs button span { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
@@ -207,6 +207,16 @@
   .cal .m, .cal .w { font-size: 11px; color: var(--text-muted); line-height: 14px; white-space: nowrap; width: 16px; overflow: visible; }
   .cal .w { width: 32px; line-height: 16px; }
 
+  /* smoke alarm */
+  .alarmbar { border: 1px solid var(--critical); background: #3a1515; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-weight: 600; }
+  .alarmrow { border-top: 1px solid var(--border); padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+  .alarmrow:first-child { border-top: 0; padding-top: 0; }
+  .alarmrow .when { font-weight: 600; }
+  .alarmrow .what { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .alarmrow .acts { display: flex; gap: 4px; flex-wrap: wrap; }
+  .alarmrow .acts button { padding: 5px 10px; font-size: 12px; }
+  .alarmrow .acts button.on { border-color: var(--series-1); color: var(--series-1-selected); background: #17304f; }
+
   footer { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; color: var(--text-muted); font-size: 12px; }
   footer a { color: var(--text-secondary); }
 
@@ -219,7 +229,7 @@
     main { padding: 14px 10px 30px; }
     .records, .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .rec { padding: 10px; }
-    .tabs { gap: 8px; }
+    .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .tabs button { padding: 10px 4px; }
     .tabs button b { font-size: 14px; }
     .tabs button span { font-size: 11px; }
@@ -236,13 +246,15 @@
     <h1>Bark Counter</h1>
     <div class="hright">
       <span class="muted" id="clock"></span>
-      <button id="p-pause" title="Stop recording and counting until you press Resume" hidden>Pause recording</button>
+      <button id="p-pause" title="Stop counting barks until you press Resume. Smoke alarms are still logged." hidden>Pause recording</button>
     </div>
   </header>
   <div class="pausebar" id="p-bar" hidden>
     <span id="p-text"></span>
     <button id="p-resume">Resume recording</button>
   </div>
+
+  <div class="alarmbar" id="a-bar" role="alert" hidden></div>
 
   <section class="tiles">
     <div class="card tile">
@@ -275,6 +287,7 @@
     <button role="tab" data-tab="stats"><b>Stats</b><span>Records and charts</span></button>
     <button role="tab" data-tab="days"><b>Days and clips</b><span>Listen, mark Bark / Not a bark</span></button>
     <button role="tab" data-tab="setup"><b>Settings</b><span>Sensitivity and personal model</span></button>
+    <button role="tab" data-tab="smoke"><b>Smoke Alarm</b><span>When it went off, and why</span></button>
   </nav>
 
   <div id="tab-stats" hidden><p class="muted">Loading...</p></div>
@@ -357,6 +370,22 @@
   </section>
   </div>
 
+  <div id="tab-smoke" hidden>
+  <section class="card">
+    <div class="card-head"><h2>Smoke alarm</h2><span class="muted">Not shown on the public page</span></div>
+    <div class="nums" id="a-nums"></div>
+    <div class="note" id="a-note"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Alarms</h2><span class="muted">Tap the cause</span></div>
+    <div id="a-list"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Possible alarms</h2><span class="muted">Sounded close to an alarm, but not counted</span></div>
+    <div id="a-possible"></div>
+  </section>
+  </div>
+
   <footer>
     <span>Download:</span>
     <a href="export/events.csv">Bark and howl events (CSV)</a>
@@ -369,7 +398,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { status: null, selected: null, days: [], day: null, stats: null, tab: null, range: 30, logAll: false, changeKey: undefined, today: null, tz: null, settings: null, model: null };
+const state = { status: null, selected: null, days: [], day: null, stats: null, tab: null, range: 30, logAll: false, changeKey: undefined, today: null, tz: null, settings: null, model: null, smoke: null, smokeKey: undefined };
 
 // ---------- helpers
 async function getJSON(url) {
@@ -529,7 +558,7 @@ function renderStatus() {
   $("p-bar").hidden = !s.paused_since;
   if (s.paused_since) {
     const pd = isoToDay(s.paused_since);
-    $("p-text").innerHTML = `<b>Recording is paused</b> since ${pd === s.today_date ? "" : fmtDay(pd, { month: "short", day: "numeric" }) + ", "}${fmtTime(s.paused_since)} (${fmtDur((new Date(s.now) - new Date(s.paused_since)) / 1000)}). Nothing is counted or saved until you resume.`;
+    $("p-text").innerHTML = `<b>Recording is paused</b> since ${pd === s.today_date ? "" : fmtDay(pd, { month: "short", day: "numeric" }) + ", "}${fmtTime(s.paused_since)} (${fmtDur((new Date(s.now) - new Date(s.paused_since)) / 1000)}). No barks are counted or saved until you resume. Smoke alarms are still logged.`;
   }
 
   const mic = s.mic, el = $("t-mic");
@@ -539,7 +568,7 @@ function renderStatus() {
     micSub = "Test audio from inside the container, not counted";
   } else if (s.paused_since) {
     icon = "&#10074;&#10074;"; color = "var(--warning)"; text = "Paused";
-    micSub = mic.connected ? "Mic is connected, but its sound is being ignored" : "Mic is offline too";
+    micSub = mic.connected ? "Mic is connected, listening only for smoke alarms" : "Mic is offline too";
   } else if (mic.connected && mic.level_db !== null && mic.level_db <= -100) {
     // a working mic always picks up some room noise; dead silence means a wire is off
     icon = "&#9650;"; color = "var(--warning)"; text = "No sound from mic";
@@ -907,14 +936,15 @@ async function loadStats() {
   renderStats();
 }
 function showTab(tab) {
-  if (!["stats", "days", "setup"].includes(tab)) tab = "stats";
+  if (!["stats", "days", "setup", "smoke"].includes(tab)) tab = "stats";
   state.tab = tab;
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  for (const t of ["stats", "days", "setup"]) $("tab-" + t).hidden = t !== tab;
+  for (const t of ["stats", "days", "setup", "smoke"]) $("tab-" + t).hidden = t !== tab;
   if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
   // charts are drawn to fit, so redraw once the tab is visible
   if (tab === "stats") loadStats().catch(() => {});
   if (tab === "days") { renderDays(); if (state.day) renderDay(); }
+  if (tab === "smoke") loadSmoke().catch(() => {});
 }
 async function openDay(day) {
   showTab("days");
@@ -950,12 +980,66 @@ async function pollStatus(force) {
     state.status = s;
     state.changeKey = s.change_key;
     renderStatus();
+    $("a-bar").hidden = !s.smoke.sounding;
+    if (s.smoke.sounding) $("a-bar").textContent = (s.smoke.kind === "co" ? "Carbon monoxide" : "Smoke") + " alarm sounding now";
+    if (state.tab === "smoke" && (s.smoke_key !== state.smokeKey || force)) await loadSmoke();
     if (rolled || newEvent || force) await loadAll();
   } catch (e) {
     $("t-mic").innerHTML = `<span class="icon" style="color:var(--critical)">&#10005;</span><span>Server unreachable</span>`;
     $("t-mic-sub").textContent = "Retrying...";
   }
 }
+
+// ---------- smoke alarm tab
+const CAUSES = [["cooking", "Cooking"], ["test", "Test"], ["real", "Real"], ["unknown", "Unknown"]];
+async function loadSmoke() {
+  const s = await getJSON("api/smoke");
+  state.smokeKey = state.status ? state.status.smoke_key : undefined;
+  state.smoke = s;
+  renderSmoke();
+}
+function lasted(s) {
+  if (s < 60) return `${s} sec`;
+  const m = Math.floor(s / 60);
+  return s % 60 ? `${m} min ${s % 60} sec` : `${m} min`;
+}
+function smokeRow(e) {
+  const day = fmtDay(isoToDay(e.start), { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  const kind = e.kind === "co" ? "Carbon monoxide" : "Smoke";
+  const what = [`${kind} pattern`, e.sounding ? "sounding now" : `lasted ${lasted(e.seconds)}`, `${(e.hz / 1000).toFixed(1)} kHz`, `${Math.round(e.snr)} dB above other noise`];
+  if (e.classifier !== null) what.push(`sound model ${Math.round(e.classifier * 100)}% sure`);
+  const play = e.clip ? `<button data-play="${e.id}" data-clip="${e.clip}" class="${player.id === e.id ? "playing" : ""}">${player.id === e.id ? "Stop" : "Play"}</button>` : "";
+  const acts = e.status === "alarm"
+    ? CAUSES.map(([k, t]) => `<button data-smoke="${e.id}" data-tag="${k}" class="${e.tag === k ? "on" : ""}" aria-pressed="${e.tag === k}">${t}</button>`).join("") + (e.sounding ? "" : `<button data-smoke="${e.id}" data-status="possible">Not an alarm</button>`)
+    : `<button data-smoke="${e.id}" data-status="alarm">It was an alarm</button>`;
+  return `<div class="alarmrow"><div><div class="when">${day}, ${fmtTime(e.start)}</div><div class="what">${what.join(" &middot; ")}</div></div><div class="acts">${play}${acts}</div></div>`;
+}
+function renderSmoke() {
+  const S = state.smoke;
+  if (!S) return;
+  const num = (label, big, sub) => `<div><div class="label">${label}</div><div class="big">${big}</div><div class="sub">${sub}</div></div>`;
+  const last = S.last_alarm;
+  const days = last ? Math.round((parseDay(state.today) - parseDay(isoToDay(last))) / 86400000) : null;
+  const cause = (CAUSES.find((c) => c[0] === S.last_cause) || [0, "No cause picked yet"])[1];
+  $("a-nums").innerHTML = num("Right now", S.sounding ? "Sounding" : "Quiet", state.status && state.status.mic.connected ? "Mic is listening" : "Mic is offline, so it can't hear one")
+    + num("Last alarm", last ? (days === 0 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`) : "None yet", last ? `${fmtTime(last)}, ${cause}` : "")
+    + num("This month", S.this_month, "Tests not counted")
+    + num("Total", S.total, "Tests not counted");
+  $("a-note").textContent = S.events.length ? "" : "This hasn't heard one of your alarms yet, so we don't know that the mic can. Until it does, an empty list doesn't prove there were no alarms.";
+  $("a-list").innerHTML = S.events.map(smokeRow).join("") || `<div class="empty">No alarms logged yet.</div>`;
+  $("a-possible").innerHTML = S.possible.map(smokeRow).join("") || `<div class="empty">Nothing yet.</div>`;
+}
+$("tab-smoke").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.play) { togglePlay(b.dataset.play, b.dataset.clip); return; }
+  const body = { id: b.dataset.smoke };
+  if (b.dataset.tag) body.tag = b.classList.contains("on") ? null : b.dataset.tag;
+  if (b.dataset.status) body.status = b.dataset.status;
+  b.disabled = true;
+  try { await postJSON("api/smoke", body); await loadSmoke(); }
+  catch (e) { b.disabled = false; b.textContent = "Failed - retry"; }
+});
 
 // ---------- settings panel
 const SETTING_FIELDS = [

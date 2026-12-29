@@ -12,10 +12,11 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
 4. **Labels.** Every event and near miss can be marked Bark or Not a bark on the web page. Labels correct the counts.
 5. **Personal model.** Once there are enough labels, a small model trained on them can take over deciding what is a bark.
 6. **Howls** are counted separately, one per howl.
+7. **Smoke alarms.** The same audio is checked for the standard smoke alarm rhythm (three half-second beeps, then a pause) and the carbon monoxide one (four quick beeps, then a longer pause), on a steady tone near 3 kHz. Two rounds in a row are logged as an alarm. A single round is kept as a "possible alarm". It uses fixed pitch and timing rules, not YAMNet. This is a log, not a safety device.
 
 ## The web pages
 
-- **Internal page** (`app/web/index.html`), served by the container on port 8080. It opens on a Stats tab (today against a typical day, all-time numbers, records, charts, heat maps, top tens and a record log). Other tabs have past days, labels, audio clips, the personal model and a settings panel. **Pause recording** in the header stops counting and saving until you press Resume, even across restarts. Paused time counts as the mic being off, and days paused for more than an hour are left out of the averages. It has no login, so keep it on your own network, behind a reverse proxy.
+- **Internal page** (`app/web/index.html`), served by the container on port 8080. It opens on a Stats tab (today against a typical day, all-time numbers, records, charts, heat maps, top tens and a record log). Other tabs have past days, labels, audio clips, the personal model and a settings panel. **Pause recording** in the header stops counting and saving barks until you press Resume, even across restarts. Paused time counts as the mic being off, and days paused for more than an hour are left out of the averages. A Smoke Alarm tab lists each alarm with its length, a clip and a cause (cooking, test, real or unknown). Pausing doesn't stop the smoke alarm log, and clips of alarms aren't auto-deleted. It has no login, so keep it on your own network, behind a reverse proxy.
 - **Public page** (`app/web/public.html`). A read-only copy that the server uploads to a Cloudflare R2 bucket together with a small `data.json`. Nothing at home is reachable from outside. It shows:
   - today's count, the HI-SCORES board (most in a minute, hour and day, and the longest quiet stretch) and the last 30 days
   - an Achievements section: Halo-style medals for bark chains and sprees (counted today and all time) and one-time badges (difficulty tiers, quiet, night, records and lifetime), with an "Achievement unlocked" popup and a live medal feed under the barking banner
@@ -26,6 +27,7 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
 | Path | What it is |
 | --- | --- |
 | `app/barkcounter.py` | The server: audio input, detection, counting, storage, web pages, public upload |
+| `app/smoke.py` | Smoke and carbon monoxide alarm detector and log |
 | `app/web/index.html` | Internal page |
 | `app/web/public.html` | Public page |
 | `app/web/how.html` | "How it works" page for the public site, uploaded as `how-it-works` and linked from the public page footer |
@@ -56,6 +58,10 @@ A microphone on an ESP32 streams audio to a small server. The server picks out b
    ```
    python app/send_wav.py some_barks.wav --host <server-ip>
    ```
+
+## Home Assistant (optional)
+
+`/api/status` has a `smoke` section for REST sensors. To hear about alarms the moment they start and stop, put a Home Assistant webhook address in `data/ha_webhook.txt`. The same `smoke` section is posted there.
 
 ## Previews
 

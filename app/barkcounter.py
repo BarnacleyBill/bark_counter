@@ -21,6 +21,10 @@ Detection:
 Every event and near miss can be labelled Bark / Not a bark on the web page.
 Labels correct the counts and are the training data for the personal model.
 
+Smoke and carbon monoxide alarms are detected separately (smoke.py), from the same audio but
+before the mic gain and the pause, so pausing the bark counter doesn't stop it. They show on
+the internal page only.
+
 Public page (optional): when the R2 settings are in r2.secret, a read-only copy
 of the page (web/public.html) and a small data file are uploaded to a Cloudflare R2
 bucket, which serves them to the internet. Nothing at home is reachable from outside.
@@ -35,6 +39,7 @@ Files in /data:
   personal_model.npz   your trained model (+ personal_model.json: its stats)
   clips/<day>/*.wav    short audio clips of events and near misses (auto-deleted)
   embeddings/<day>/*.npy  sound fingerprints (kept while labelled)
+  smoke_events.json, smoke_clips/, ha_webhook.txt: see smoke.py
 """
 
 import asyncio
@@ -63,6 +68,8 @@ import numpy as np
 from aiohttp import web
 from ai_edge_litert.interpreter import Interpreter
 
+import smoke
+
 # ---------------------------------------------------------------- fixed config
 PORT = int(os.getenv("PORT", "5055"))
 WEB_PORT = int(os.getenv("WEB_PORT", "8080"))
@@ -81,6 +88,7 @@ BAND_HZ = (400, 3000)  # the onset detector only measures loudness between these
 BARK_CLASSES = [70, 71, 73]   # Bark, Yip, Bow-wow
 DOG_CLASS = 69                # generic "Dog" (optional - also fires on door creaks, crying)
 HOWL_CLASS = 72
+SMOKE_CLASS = 393             # "Smoke detector, smoke alarm": noted with each alarm, decides nothing
 END_AFTER_NEG = 3      # a candidate ends after this many quiet windows in a row (~1.5 s)
 # Counting the barks of a sound YAMNet flagged (tuned on 13 clips counted by ear, 2026-11-08).
 # A series is the barks inside the flagged part plus those leading into it and carrying on after
@@ -797,7 +805,7 @@ PAUSE_SKIP = 3600      # a day paused for longer than this is left out of the av
 
 
 class PauseLog:
-    """When recording was paused from the web page. While paused, the mic's audio is thrown away
+    """When recording was paused from the web page. While paused, the bark counter throws the audio away
     as it arrives: nothing is detected, counted or saved. To the statistics it's the same as the
     mic being off. The last span has no end while a pause is running, and that's kept on disk,
     so a restart doesn't quietly start recording again."""
@@ -1984,6 +1992,7 @@ class BarkDetector:
         self.recent_ms = deque(maxlen=50)  # last 1 s of frame power, for the live meter
         self.bark_now = 0.0          # latest YAMNet scores, for the live display
         self.howl_now = 0.0
+        self.smoke_scores = deque(maxlen=20)  # last ~10 s of YAMNet's smoke alarm score
 
     # -- loudness onset detection, one 20 ms frame at a time
     def _frame(self, frame, frame_end):
@@ -2053,6 +2062,7 @@ class BarkDetector:
             bark = max(bark, float(scores[DOG_CLASS]))
         howl = float(scores[HOWL_CLASS])
         self.bark_now, self.howl_now = bark, howl
+        self.smoke_scores.append(float(scores[SMOKE_CLASS]))
         level = db(float(np.mean(self.ring * self.ring)))
         w_end = self.total
         w_start = w_end - WIN
@@ -2246,6 +2256,9 @@ class Server:
         self.training = False
         self.preview = {}     # personal-model guesses for items it didn't decide live
         self.public = PublicPage(self)
+        self.smoke = smoke.SmokeLog(DATA_DIR, TZ, log, self._tell_ha)
+        self.ha_news = None   # the latest alarm news not yet delivered to Home Assistant
+        self.ha_task = None
         self.tasks = []       # background tasks (kept so they can't be garbage-collected)
 
     def _item(self, item):
@@ -2273,6 +2286,7 @@ class Server:
         self.current = writer
         test = peer[0] in ("127.0.0.1", "::1")
         self.det.reset(test=test)
+        self.smoke.connected(test=test)
         self.peer = peer[0]
         self.connected_since = now_local()
         log(f"connected: {peer[0]}" + ("  (self-test, nothing saved)" if test else ""))
@@ -2296,6 +2310,14 @@ class Server:
                 leftover = data[usable:]
                 if usable:
                     s = np.frombuffer(data[:usable], dtype="<i2").astype(np.float32) / 32768.0
+                    try:
+                        # before the gain and the pause: neither affects the smoke alarm log
+                        paused = self.store.pauses.since is not None
+                        scores = self.det.smoke_scores
+                        self.smoke.feed(s, self.last_audio, max(scores) if scores and not paused else None)
+                    except Exception:
+                        log("ERROR in the smoke alarm detector (barks are still counted):\n"
+                            + traceback.format_exc())
                     gain_db = self.settings.get("mic_gain_db")
                     if not test and gain_db != 0:
                         s = np.clip(s * (10 ** (gain_db / 20)), -1.0, 1.0)
@@ -2312,7 +2334,7 @@ class Server:
                 if t - last_status >= STATUS_EVERY:
                     last_status = t
                     if self.store.pauses.since is not None and not test:
-                        log(f"paused - audio from the mic is being ignored   today: {self.store.today()}")
+                        log(f"paused - listening only for smoke alarms   today: {self.store.today()}")
                     else:
                         log(f"listening - {self.det.status()}   today: {self.store.today()}")
         except (ConnectionResetError, OSError):
@@ -2541,12 +2563,76 @@ class Server:
     async def housekeeping(self):
         while True:
             try:
+                self.smoke.cleanup(self.settings.get("clip_days"))
                 n = self.store.cleanup(self.settings.get("clip_days"))
                 if n:
                     log(f"deleted clips from {n} day(s) older than {int(self.settings.get('clip_days'))} days")
             except OSError as e:
                 log(f"cleanup problem: {e}")
             await asyncio.sleep(3600)
+
+    # ------------------------------------------------------------ smoke alarms
+    async def smoke_clock(self):
+        """Notices when an alarm has stopped, even if the mic went offline during it."""
+        while True:
+            await asyncio.sleep(2)
+            try:
+                self.smoke.tick(time.time())
+            except Exception:
+                log("ERROR in the smoke alarm clock:\n" + traceback.format_exc())
+
+    def _tell_ha(self, payload):
+        """Tell Home Assistant the moment an alarm starts or stops (if data/ha_webhook.txt exists)."""
+        self.ha_news = payload
+        if self.ha_task is None or self.ha_task.done():
+            self.ha_task = asyncio.get_running_loop().create_task(self._send_ha())
+
+    async def _send_ha(self):
+        try:
+            with open(os.path.join(DATA_DIR, "ha_webhook.txt")) as f:
+                url = f.read().strip()
+        except OSError:
+            return
+        if not url:
+            return
+        fails = 0
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            while self.ha_news is not None:
+                news = self.ha_news
+                try:
+                    async with session.post(url, json=news) as r:
+                        r.raise_for_status()
+                    fails = 0
+                    if self.ha_news is news:      # nothing newer arrived while sending
+                        self.ha_news = None
+                except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+                    fails += 1
+                    # the address is a password of sorts, so it stays out of the log
+                    log(f"couldn't tell Home Assistant about the alarm (try {fails}): {type(e).__name__}")
+                    if fails >= 20:
+                        self.ha_news = None
+                        return
+                    await asyncio.sleep(min(30, 2 ** fails))
+
+    async def api_smoke(self, request):
+        return web.json_response(self.smoke.full())
+
+    async def api_smoke_update(self, request):
+        body = await self._json_body(request)
+        try:
+            return web.json_response(self.smoke.update(
+                body.get("id"), tag=body.get("tag"), status=body.get("status"), set_tag="tag" in body))
+        except KeyError:
+            raise web.HTTPNotFound(text="no such alarm")
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e))
+
+    async def smoke_clip(self, request):
+        name = request.match_info["name"]
+        path = os.path.join(self.smoke.clip_dir, name)
+        if not smoke.CLIP_RE.match(name) or not os.path.exists(path):
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Content-Type": "audio/wav"})
 
     # ------------------------------------------------------------ web page + API
     def web_app(self):
@@ -2569,6 +2655,9 @@ class Server:
             web.get("/api/stats", self.api_stats),
             web.post("/api/pause", self.api_pause),
             web.post("/api/model/train", self.api_model_train),
+            web.get("/api/smoke", self.api_smoke),
+            web.post("/api/smoke", self.api_smoke_update),
+            web.get("/smoke_clips/{name}", self.smoke_clip),
             web.get("/clips/{day}/{name}", self.clip),
             web.get("/export/events.csv", self.export_events),
             web.get("/export/daily.csv", self.export_daily),
@@ -2644,6 +2733,8 @@ class Server:
             "avg7_days": avg_days,
             "last_bark": None if last_bark is None else last_bark["ts"].isoformat(timespec="seconds"),
             "change_key": str(st.version),
+            "smoke_key": self.smoke.version,
+            "smoke": self.smoke.live(),
             "personal_model_active": self.det.personal_active(),
             "quiet_since": self.quiet_since(),
             "paused_since": self._paused_since(),
@@ -2883,6 +2974,7 @@ class Server:
         await web.TCPSite(runner, "0.0.0.0", WEB_PORT).start()
         self.tasks.append(asyncio.create_task(self.housekeeping()))
         self.tasks.append(asyncio.create_task(self.public.run()))
+        self.tasks.append(asyncio.create_task(self.smoke_clock()))
         eff = self.settings.effective()
         changed = f"  (changed on the web page: {', '.join(sorted(self.settings.overrides))})" \
             if self.settings.overrides else ""
@@ -2890,6 +2982,7 @@ class Server:
             f"today so far: {self.store.today()}")
         log("settings: " + ", ".join(f"{k}={v}" for k, v in eff.items()) + changed)
         log(self.public.describe())
+        log(f"smoke alarm detector on: {self.smoke.live()['total']} alarm(s) logged so far")
         if self.store.pauses.since is not None:
             log(f"recording is still PAUSED (since {self._paused_since()}) - press Resume on the web page")
         if self.model.trained:
